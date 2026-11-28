@@ -10,7 +10,7 @@ RSpec.describe Sms::ScheduledRoutingService do
   let(:message) { create(:message, conversation: conversation, account: twilio.account, inbox: twilio.inbox, message_type: :outgoing) }
 
   before do
-    conversation.contact_inbox.update!(source_id: '+5581981548323')
+    conversation.contact_inbox.update!(source_id: '+5511999999999')
   end
 
   {
@@ -41,7 +41,7 @@ RSpec.describe Sms::ScheduledRoutingService do
         routed = flux.inbox.messages.last
         expect(routed.content).to eq(original.outgoing_content)
         expect(routed.conversation.contact).to eq(conversation.contact)
-        expect(routed.conversation.contact_inbox.source_id).to eq('+5581981548323')
+        expect(routed.conversation.contact_inbox.source_id).to eq('+5511999999999')
         expect(original.reload.conversation).to eq(conversation)
         expect(original.source_id).to eq("sms-scheduled-#{routed.id}")
         expect { described_class.new(original).perform }.not_to change(Message, :count)
@@ -53,7 +53,7 @@ RSpec.describe Sms::ScheduledRoutingService do
     with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
       travel_to Time.iso8601('2026-11-29T01:00:00Z') do
         flux_conversation = create(:conversation, account: twilio.account, inbox: flux.inbox, contact: conversation.contact)
-        flux_conversation.contact_inbox.update!(source_id: '+5581981548323')
+        flux_conversation.contact_inbox.update!(source_id: '+5511999999999')
         origin = create(:message, account: twilio.account, inbox: flux.inbox, conversation: flux_conversation, message_type: :outgoing)
         expect(described_class.new(origin).perform).to be true
         routed = twilio.inbox.messages.last
@@ -145,7 +145,7 @@ RSpec.describe Sms::ScheduledRoutingService do
   it 'rejects a contact mismatch and rolls back destination records' do
     with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
       travel_to Time.iso8601('2026-11-28T15:00:00Z') do
-        create(:contact_inbox, inbox: flux.inbox, source_id: '+5581981548323')
+        create(:contact_inbox, inbox: flux.inbox, source_id: '+5511999999999')
         original = message
         expect { described_class.new(original).perform }.not_to change(Message, :count)
         expect(original.reload).to be_failed
