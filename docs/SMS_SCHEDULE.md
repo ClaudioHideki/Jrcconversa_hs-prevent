@@ -30,6 +30,9 @@ Scheduled messages do not activate Twilio's 60-second Flux fallback, which could
 otherwise violate the timetable. Text only is supported; attachments fail safely
 when crossing providers. Flux validates its own length before sending. No automatic
 second attempt is made through the other provider after a failure.
+Provider-specific templates also fail safely when crossing providers; ordinary
+text composed in the conversation is supported. Direct provider campaign APIs
+that bypass SendReplyJob are outside this conversation-message routing rule.
 
 Deployment and live SMS tests are separate actions. No schema migration is needed.
 To disable future selection, remove both variables and restart the application

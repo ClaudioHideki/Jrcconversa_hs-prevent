@@ -45,8 +45,6 @@ RSpec.describe Sms::ScheduledRoutingService do
         expect(original.reload.conversation).to eq(conversation)
         expect(original.source_id).to eq("sms-scheduled-#{routed.id}")
         expect { described_class.new(original).perform }.not_to change(Message, :count)
-        expect(described_class.new(routed).perform).to be false
-        expect(WebMock).not_to have_requested(:post, /fluxtelecom|twilio/)
       end
     end
   end
@@ -110,6 +108,63 @@ RSpec.describe Sms::ScheduledRoutingService do
         routed.update!(status: :sent)
         described_class.sync_status(routed)
         expect(message.reload).to be_delivered
+      end
+    end
+  end
+
+  it 'dispatches only the linked message through the selected native adapter' do
+    with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
+      travel_to Time.iso8601('2026-11-28T15:00:00Z') do
+        expect(Twilio::SendOnTwilioService).not_to receive(:new)
+        SendReplyJob.perform_now(message.id)
+        routed = flux.inbox.messages.last
+        adapter = instance_double(Sms::SendOnSmsService, perform: nil)
+        expect(Sms::SendOnSmsService).to receive(:new).with(message: routed).and_return(adapter)
+        SendReplyJob.perform_now(routed.id)
+      end
+    end
+  end
+
+  it 'keeps a linked message on its chosen provider after the clock changes' do
+    with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
+      travel_to Time.iso8601('2026-11-29T00:58:59Z') { described_class.new(message).perform }
+      routed = flux.inbox.messages.last
+      travel_to Time.iso8601('2026-11-29T00:59:01Z') do
+        expect(described_class.new(routed).perform).to be false
+        expect(routed.reload.inbox).to eq(flux.inbox)
+      end
+    end
+  end
+
+  it 'rejects a contact mismatch and rolls back destination records' do
+    with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
+      travel_to Time.iso8601('2026-11-28T15:00:00Z') do
+        create(:contact_inbox, inbox: flux.inbox, source_id: '+5581981548323')
+        original = message
+        expect { described_class.new(original).perform }.not_to change(Message, :count)
+        expect(original.reload).to be_failed
+        expect(original.source_id).to be_nil
+      end
+    end
+  end
+
+  it 'rejects WhatsApp as a timetable provider without sending' do
+    twilio.update!(medium: :whatsapp)
+    with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
+      expect(described_class.new(message).perform).to be true
+      expect(message.reload).to be_failed
+    end
+  end
+
+  it 'does not render already expanded Liquid a second time' do
+    with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
+      travel_to Time.iso8601('2026-11-28T15:00:00Z') do
+        original = message
+        original.update!(content: 'literal {{contact.name}} and **markdown**')
+        described_class.new(original).perform
+        routed = flux.inbox.messages.last
+        expect(routed.content).to eq(original.content)
+        expect(routed.outgoing_content).to eq(original.outgoing_content)
       end
     end
   end
