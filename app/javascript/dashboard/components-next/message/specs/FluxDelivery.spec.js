@@ -85,6 +85,18 @@ describe('Flux delivery and rejection display', () => {
     expect(wrapper.findComponent(MessageStatus).exists()).toBe(false);
   });
 
+  it('keeps a scheduled handoff pending until the selected provider accepts it', async () => {
+    context.sourceId.value = 'sms-scheduled-2';
+    context.contentAttributes.value = {
+      smsScheduledRoute: { messageId: 2, state: 'queued' },
+    };
+    const wrapper = mount(MessageMeta, options());
+    expect(wrapper.getComponent(MessageStatus).props('status')).toBe('progress');
+    context.contentAttributes.value.smsScheduledRoute.state = 'accepted';
+    await wrapper.vm.$nextTick();
+    expect(wrapper.getComponent(MessageStatus).props('status')).toBe('sent');
+  });
+
   it('never presents Flux as read, nor acceptance without a provider id as sent', () => {
     context.status.value = 'read';
     const wrapper = mount(MessageMeta, options());

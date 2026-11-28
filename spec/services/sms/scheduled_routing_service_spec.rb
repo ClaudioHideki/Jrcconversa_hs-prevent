@@ -125,13 +125,17 @@ RSpec.describe Sms::ScheduledRoutingService do
     end
   end
 
-  it 'keeps a linked message on its chosen provider after the clock changes' do
+  it 'rechecks an unsent linked message if its queue crosses the timetable boundary' do
     with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
       travel_to Time.iso8601('2026-11-29T00:58:59Z') { described_class.new(message).perform }
       routed = flux.inbox.messages.last
       travel_to Time.iso8601('2026-11-29T00:59:01Z') do
-        expect(described_class.new(routed).perform).to be false
-        expect(routed.reload.inbox).to eq(flux.inbox)
+        expect(described_class.new(routed).perform).to be true
+        final_message = twilio.inbox.messages.last
+        expect(final_message.content_attributes['sms_scheduled_origin_id']).to eq(routed.id)
+        final_message.update!(source_id: 'SM-test', status: :delivered)
+        described_class.sync_status(final_message)
+        expect(message.reload).to be_delivered
       end
     end
   end
@@ -165,6 +169,19 @@ RSpec.describe Sms::ScheduledRoutingService do
         routed = flux.inbox.messages.last
         expect(routed.content).to eq(original.content)
         expect(routed.outgoing_content).to eq(original.outgoing_content)
+      end
+    end
+  end
+
+  it 'fails overlength text without sending on the other provider or saving a target message' do
+    with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
+      travel_to Time.iso8601('2026-11-28T15:00:00Z') do
+        original = message
+        original.update!(content: 'a' * 161)
+        expect { described_class.new(original).perform }.not_to change(Message, :count)
+        expect(original.reload).to be_failed
+        expect(original.source_id).to be_nil
+        expect(flux.inbox.messages.count).to eq(0)
       end
     end
   end

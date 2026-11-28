@@ -15,6 +15,7 @@ class Sms::ScheduledRoutingService
     unless ids.all? { |id| id.match?(/\A[1-9]\d*\z/) } && ids.uniq.size == 2
       raise ArgumentError, 'Configure both SMS schedule inbox IDs'
     end
+
     twilio, flux = ids.map { |id| inbox.account.inboxes.find(id) }
     unless valid_providers?(twilio, flux)
       raise ArgumentError, 'SMS schedule requires Twilio SMS and Flux inboxes in the same account'
@@ -35,12 +36,17 @@ class Sms::ScheduledRoutingService
     return unless origin
 
     origin.with_lock do
-      route = origin.content_attributes[KEY]
-      next unless route&.values_at('message_id', 'inbox_id') == [message.id, message.inbox_id]
-      next if status_regression?(origin, message)
-
-      origin.update!(status: message.status, external_error: message.external_error)
+      update_origin_status(origin, message)
     end
+  end
+
+  def self.update_origin_status(origin, message)
+    route = origin.content_attributes[KEY]
+    return unless route&.values_at('message_id', 'inbox_id') == [message.id, message.inbox_id]
+    return if status_regression?(origin, message)
+
+    attributes = origin.content_attributes.merge(KEY => route.merge('state' => routing_state(message)))
+    origin.update!(status: message.status, external_error: message.external_error, content_attributes: attributes)
   end
 
   def self.status_regression?(origin, message)
@@ -49,13 +55,20 @@ class Sms::ScheduledRoutingService
     origin.delivered? && !(message.delivered? || message.read?)
   end
 
+  def self.routing_state(message)
+    return 'failed' if message.failed?
+    return message.content_attributes.dig(KEY, 'state') || 'queued' if message.source_id.to_s.start_with?('sms-scheduled-')
+
+    message.source_id.present? ? 'accepted' : 'queued'
+  end
+
   def initialize(message)
     @message = message
   end
 
   def perform
     return false unless eligible?
-    return false if @message.source_id.present? || routed_message?
+    return false if @message.source_id.present?
 
     target = self.class.target_for(@message.inbox)
     return false unless target
@@ -86,11 +99,6 @@ class Sms::ScheduledRoutingService
     end
   end
 
-  def routed_message?
-    origin_id = @message.content_attributes['sms_scheduled_origin_id']
-    origin_id.present? && @message.account.messages.exists?(id: origin_id, source_id: "sms-scheduled-#{@message.id}")
-  end
-
   def route_to(target)
     raise ArgumentError, 'Scheduled SMS routing accepts text only' if @message.attachments.exists?
     if @message.additional_attributes['template_params'].present?
@@ -104,7 +112,7 @@ class Sms::ScheduledRoutingService
     # Content has already passed Liquid processing on the original message.
     routed.sms_routing_rendered = true
     routed.save!
-    route = @message.content_attributes.fetch(KEY).merge('message_id' => routed.id)
+    route = @message.content_attributes.fetch(KEY).merge('message_id' => routed.id, 'state' => 'queued')
     @message.update!(source_id: "sms-scheduled-#{routed.id}", content_attributes: @message.content_attributes.merge(KEY => route))
   end
 

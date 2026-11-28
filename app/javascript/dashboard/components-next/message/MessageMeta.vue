@@ -55,6 +55,9 @@ const showStatusIndicator = computed(() => {
 
 const isSent = computed(() => {
   if (!showStatusIndicator.value) return false;
+  if (contentAttributes.value?.smsScheduledRoute?.state === 'queued') {
+    return false;
+  }
   if (
     contentAttributes.value?.fluxFallbackOriginMessageId &&
     sourceId.value?.startsWith('flux-fallback-reserved-')

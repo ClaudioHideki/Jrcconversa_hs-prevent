@@ -36,5 +36,6 @@ that bypass SendReplyJob are outside this conversation-message routing rule.
 
 Deployment and live SMS tests are separate actions. No schema migration is needed.
 To disable future selection, remove both variables and restart the application
-and worker through the normal deployment process. Already linked queued messages
-remain pinned to their selected inbox to prevent double sending.
+and worker through the normal deployment process. An unsent linked message checks
+the clock again when its job starts, so a queue crossing 07:00 or 21:59 cannot
+silently select the previous period's provider. Accepted messages are never rerouted.
