@@ -127,7 +127,9 @@ RSpec.describe Sms::ScheduledRoutingService do
 
   it 'rechecks an unsent linked message if its queue crosses the timetable boundary' do
     with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
-      travel_to Time.iso8601('2026-11-29T00:58:59Z') { described_class.new(message).perform }
+      travel_to Time.iso8601('2026-11-29T00:58:59Z') do
+        described_class.new(message).perform
+      end
       routed = flux.inbox.messages.last
       travel_to Time.iso8601('2026-11-29T00:59:01Z') do
         expect(described_class.new(routed).perform).to be true

@@ -101,6 +101,7 @@ class Sms::ScheduledRoutingService
 
   def route_to(target)
     raise ArgumentError, 'Scheduled SMS routing accepts text only' if @message.attachments.exists?
+
     if @message.additional_attributes['template_params'].present?
       raise ArgumentError, 'Scheduled SMS routing requires a text body, not a provider template'
     end
