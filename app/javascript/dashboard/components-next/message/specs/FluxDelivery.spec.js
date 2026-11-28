@@ -91,7 +91,9 @@ describe('Flux delivery and rejection display', () => {
       smsScheduledRoute: { messageId: 2, state: 'queued' },
     };
     const wrapper = mount(MessageMeta, options());
-    expect(wrapper.getComponent(MessageStatus).props('status')).toBe('progress');
+    expect(wrapper.getComponent(MessageStatus).props('status')).toBe(
+      'progress'
+    );
     context.contentAttributes.value.smsScheduledRoute.state = 'accepted';
     await wrapper.vm.$nextTick();
     expect(wrapper.getComponent(MessageStatus).props('status')).toBe('sent');
