@@ -85,6 +85,7 @@ class Message < ApplicationRecord
 
   # when you have a temperory id in your frontend and want it echoed back via action cable
   attr_accessor :echo_id
+  attr_accessor :sms_routing_rendered
   # Transient flag used to skip waiting_since clearing for specific bot/system messages.
   attr_accessor :preserve_waiting_since
 
@@ -141,6 +142,7 @@ class Message < ApplicationRecord
   after_create_commit :execute_after_create_commit_callbacks
 
   after_update_commit :dispatch_update_event
+  after_update_commit :sync_scheduled_sms_status, if: -> { content_attributes['sms_scheduled_origin_id'].present? }
   after_update_commit :sync_sms_fallback_status, if: -> { content_attributes['flux_fallback_origin_message_id'].present? }
   after_commit :reindex_for_search, if: :should_index?, on: [:create, :update]
 
@@ -150,6 +152,10 @@ class Message < ApplicationRecord
 
   def sync_sms_fallback_status
     Sms::TwilioFallbackService.sync_status(self)
+  end
+
+  def sync_scheduled_sms_status
+    Sms::ScheduledRoutingService.sync_status(self)
   end
 
   def push_event_data

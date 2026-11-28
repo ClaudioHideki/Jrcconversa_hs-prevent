@@ -35,6 +35,8 @@ module Liquidable
   end
 
   def process_liquid_in_content
+    return if respond_to?(:sms_routing_rendered) && sms_routing_rendered
+
     self.content = rendered_liquid_content
   end
 

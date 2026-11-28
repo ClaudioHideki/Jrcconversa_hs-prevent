@@ -3,6 +3,8 @@ class Sms::TwilioFallbackService
   ATTRIBUTE = 'sms_fallback'.freeze
 
   def self.schedule(message, sent_body = nil)
+    return if message.content_attributes['sms_scheduled_origin_id'].present? || message.content_attributes['sms_scheduled_route'].present?
+
     channel = message.inbox.channel
     return unless channel.is_a?(Channel::TwilioSms) && channel.flux_fallback_inbox.present?
     return if message.private? || message.content_type == 'voice_call' || message.deleted

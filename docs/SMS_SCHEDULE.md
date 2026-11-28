@@ -1,0 +1,37 @@
+# SMS provider timetable
+
+Opt in by setting both environment variables on Rails and Sidekiq:
+
+```
+SMS_SCHEDULE_TWILIO_INBOX_ID=9
+SMS_SCHEDULE_FLUX_INBOX_ID=11
+```
+
+These IDs match the previously diagnosed HS Prevent account; verify them before
+activation. Names alone do not select inboxes. Without these variables routing is
+unchanged. The configured inboxes must belong to the same account; Twilio must be
+SMS, not WhatsApp, and the other channel must be Flux. Invalid configuration fails
+the affected message instead of silently using a different provider.
+
+The worker selects Twilio from 21:59:00 through 06:59:59 and Flux from 07:00:00
+through 21:58:59 in America/Sao_Paulo, every day. Selection happens when the worker
+processes the message, not when the editor opens. Existing accepted messages are
+never resent or migrated. Incoming messages and private notes are not routed.
+
+If the selected provider differs, a linked outgoing message is created in that
+provider's conversation with the same contact and normalized destination. The
+original remains in its conversation with a reserved source ID, preventing the
+original adapter from sending. Creation and reservation share a transaction and
+row lock. The linked message uses the ordinary provider adapter and callbacks;
+its status is reflected on the original. Replies enter the actual provider inbox.
+The two conversation histories remain separate and no historical rows are moved.
+
+Scheduled messages do not activate Twilio's 60-second Flux fallback, which could
+otherwise violate the timetable. Text only is supported; attachments fail safely
+when crossing providers. Flux validates its own length before sending. No automatic
+second attempt is made through the other provider after a failure.
+
+Deployment and live SMS tests are separate actions. No schema migration is needed.
+To disable future selection, remove both variables and restart the application
+and worker through the normal deployment process. Already linked queued messages
+remain pinned to their selected inbox to prevent double sending.

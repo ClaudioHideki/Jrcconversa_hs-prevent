@@ -1,0 +1,116 @@
+require 'rails_helper'
+
+RSpec.describe Sms::ScheduledRoutingService do
+  let(:twilio) { create(:channel_twilio_sms) }
+  let(:flux) do
+    create(:channel_sms, account: twilio.account, provider: 'flux', flux_account: 'test@example.invalid',
+                         flux_code: 'dummy-only', provider_config: { 'send_type' => '2' })
+  end
+  let(:conversation) { create(:conversation, account: twilio.account, inbox: twilio.inbox) }
+  let(:message) { create(:message, conversation: conversation, account: twilio.account, inbox: twilio.inbox, message_type: :outgoing) }
+
+  before do
+    conversation.contact_inbox.update!(source_id: '+5581981548323')
+  end
+
+  {
+    '00:00:00' => :twilio, '06:59:59' => :twilio, '07:00:00' => :flux,
+    '21:58:59' => :flux, '21:59:00' => :twilio, '23:59:59' => :twilio
+  }.each do |clock, provider|
+    it "selects #{provider} at #{clock} in Brasilia regardless of UTC" do
+      with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
+        now = Time.find_zone!('America/Sao_Paulo').parse("2026-11-28 #{clock}").utc
+        expect(described_class.target_for(twilio.inbox, now: now)).to eq(public_send(provider).inbox)
+        expect(described_class.target_for(flux.inbox, now: now)).to eq(public_send(provider).inbox)
+      end
+    end
+  end
+
+  it 'is disabled without configuration' do
+    with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: nil, SMS_SCHEDULE_FLUX_INBOX_ID: nil do
+      expect(described_class.new(message).perform).to be false
+      expect(message.reload.source_id).to be_nil
+    end
+  end
+
+  it 'routes daytime Twilio messages once and preserves the original conversation and content' do
+    with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
+      travel_to Time.iso8601('2026-11-28T15:00:00Z') do
+        original = message
+        expect(described_class.new(original).perform).to be true
+        routed = flux.inbox.messages.last
+        expect(routed.content).to eq(original.outgoing_content)
+        expect(routed.conversation.contact).to eq(conversation.contact)
+        expect(routed.conversation.contact_inbox.source_id).to eq('+5581981548323')
+        expect(original.reload.conversation).to eq(conversation)
+        expect(original.source_id).to eq("sms-scheduled-#{routed.id}")
+        expect { described_class.new(original).perform }.not_to change(Message, :count)
+        expect(described_class.new(routed).perform).to be false
+        expect(WebMock).not_to have_requested(:post, /fluxtelecom|twilio/)
+      end
+    end
+  end
+
+  it 'routes Flux to Twilio at night without changing inboxes or old history' do
+    with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
+      travel_to Time.iso8601('2026-11-29T01:00:00Z') do
+        flux_conversation = create(:conversation, account: twilio.account, inbox: flux.inbox, contact: conversation.contact)
+        flux_conversation.contact_inbox.update!(source_id: '+5581981548323')
+        origin = create(:message, account: twilio.account, inbox: flux.inbox, conversation: flux_conversation, message_type: :outgoing)
+        expect(described_class.new(origin).perform).to be true
+        routed = twilio.inbox.messages.last
+        expect(routed.content_attributes['sms_scheduled_origin_id']).to eq(origin.id)
+        expect(origin.reload.inbox).to eq(flux.inbox)
+        expect(Inbox.exists?(twilio.inbox.id) && Inbox.exists?(flux.inbox.id)).to be true
+      end
+    end
+  end
+
+  it 'uses the original adapter when its inbox is already the scheduled target' do
+    with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
+      travel_to Time.iso8601('2026-11-29T01:00:00Z') do
+        expect(described_class.new(message).perform).to be false
+        expect(message.reload.content_attributes['sms_scheduled_route']['inbox_id']).to eq(twilio.inbox.id)
+      end
+    end
+  end
+
+  it 'ignores private notes and incoming messages' do
+    with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
+      message.update!(private: true)
+      expect(described_class.new(message).perform).to be false
+      message.update!(private: false, message_type: :incoming)
+      expect(described_class.new(message).perform).to be false
+    end
+  end
+
+  it 'rejects a destination from another account without sending on the original provider' do
+    other = create(:channel_sms, provider: 'flux', flux_account: 'other@example.invalid', flux_code: 'dummy-only')
+    with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: other.inbox.id.to_s do
+      expect(described_class.new(message).perform).to be true
+      expect(message.reload).to be_failed
+      expect(message.source_id).to be_nil
+    end
+  end
+
+  it 'does not schedule the delivery fallback for messages selected by the timetable' do
+    message.update!(content_attributes: { sms_scheduled_route: { inbox_id: twilio.inbox.id } })
+    expect { Sms::TwilioFallbackService.schedule(message) }.not_to have_enqueued_job(Sms::TwilioFallbackJob)
+  end
+
+  it 'synchronizes confirmed target status without claiming delivery in advance' do
+    with_modified_env SMS_SCHEDULE_TWILIO_INBOX_ID: twilio.inbox.id.to_s, SMS_SCHEDULE_FLUX_INBOX_ID: flux.inbox.id.to_s do
+      travel_to Time.iso8601('2026-11-28T15:00:00Z') do
+        described_class.new(message).perform
+        routed = flux.inbox.messages.last
+        expect(message.reload).to be_sent
+        routed.update!(status: :delivered)
+        described_class.sync_status(routed)
+        expect(message.reload).to be_delivered
+        routed.update!(status: :sent)
+        described_class.sync_status(routed)
+        expect(message.reload).to be_delivered
+      end
+    end
+  end
+end
