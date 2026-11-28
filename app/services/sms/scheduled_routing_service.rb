@@ -7,19 +7,18 @@ class Sms::ScheduledRoutingService
 
     twilio, flux = configured_inboxes(inbox, ids)
     time = now.in_time_zone('America/Sao_Paulo')
-    minute = time.hour * 60 + time.min
-    (minute >= 1319 || minute < 420) ? twilio : flux
+    minute = (time.hour * 60) + time.min
+    return twilio if minute >= 1319 || minute < 420
+
+    flux
   end
 
   def self.configured_inboxes(inbox, ids)
-    unless ids.all? { |id| id.match?(/\A[1-9]\d*\z/) } && ids.uniq.size == 2
-      raise ArgumentError, 'Configure both SMS schedule inbox IDs'
-    end
+    valid_ids = ids.all? { |id| id.match?(/\A[1-9]\d*\z/) } && ids.uniq.size == 2
+    raise ArgumentError, 'Configure both SMS schedule inbox IDs' unless valid_ids
 
     twilio, flux = ids.map { |id| inbox.account.inboxes.find(id) }
-    unless valid_providers?(twilio, flux)
-      raise ArgumentError, 'SMS schedule requires Twilio SMS and Flux inboxes in the same account'
-    end
+    raise ArgumentError, 'SMS schedule requires Twilio SMS and Flux inboxes in the same account' unless valid_providers?(twilio, flux)
 
     [twilio, flux]
   end
@@ -32,7 +31,7 @@ class Sms::ScheduledRoutingService
     origin_id = message.content_attributes['sms_scheduled_origin_id']
     return unless origin_id
 
-    origin = message.account.messages.find_by(id: origin_id, source_id: "sms-scheduled-#{message.id}")
+    origin = message.account.messages.where('id < ?', message.id).find_by(id: origin_id, source_id: "sms-scheduled-#{message.id}")
     return unless origin
 
     origin.with_lock do

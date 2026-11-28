@@ -187,4 +187,16 @@ RSpec.describe Sms::ScheduledRoutingService do
       end
     end
   end
+
+  it 'ignores forged self-referencing routing metadata instead of recursing' do
+    original = message
+    attributes = {
+      sms_scheduled_origin_id: original.id,
+      sms_scheduled_route: { message_id: original.id, inbox_id: original.inbox_id }
+    }
+    expect do
+      original.update!(source_id: "sms-scheduled-#{original.id}", content_attributes: attributes)
+    end.not_to raise_error
+    expect(original.reload).to be_sent
+  end
 end
