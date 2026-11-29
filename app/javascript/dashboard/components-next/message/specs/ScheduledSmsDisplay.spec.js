@@ -51,6 +51,7 @@ describe('Scheduled SMS display', () => {
       const wrapper = mount(component, {
         props: {
           conversation: {
+          labels: [],
             lastNonActivityMessage: {
               content: origin.content,
               sourceId: origin.source_id,

@@ -16,7 +16,6 @@ app/javascript/dashboard/components-next/message/fluxFailureReason.js
 app/javascript/dashboard/components-next/message/specs/FluxDelivery.spec.js
 app/javascript/dashboard/components-next/message/specs/ScheduledSmsDisplay.spec.js
 app/javascript/dashboard/components-next/message/MessageList.vue
-app/javascript/dashboard/components/widgets/conversation/MessagesView.vue
 app/javascript/dashboard/helper/conversationHelper.js
 app/javascript/dashboard/helper/specs/conversationHelper.spec.js
 app/javascript/dashboard/components-next/Conversation/ConversationCard/CardMessagePreview.vue
