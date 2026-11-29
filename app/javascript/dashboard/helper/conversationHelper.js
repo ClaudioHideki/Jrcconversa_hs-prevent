@@ -21,6 +21,15 @@ const getLastNonActivityMessage = (messageInStore, messageFromAPI) => {
  * @param {Array} messages - The array of messages to filter.
  * @returns {Array} An array of messages without duplicates.
  */
+export const isScheduledSmsRoutingCopy = message => {
+  const attributes = message?.content_attributes ?? message?.contentAttributes;
+  const route =
+    attributes?.sms_scheduled_route ?? attributes?.smsScheduledRoute;
+  const targetId = route?.message_id ?? route?.messageId;
+  const sourceId = message?.source_id ?? message?.sourceId;
+  return !!targetId && sourceId === `sms-scheduled-${targetId}`;
+};
+
 export const filterDuplicateSourceMessages = (messages = []) => {
   const messagesWithoutDuplicates = [];
   // We cannot use Map or any short hand method as it returns the last message with the duplicate ID
@@ -47,15 +56,22 @@ export const filterDuplicateSourceMessages = (messages = []) => {
  * @returns {Object} The last message of the conversation.
  */
 export const getLastMessage = m => {
-  const lastMessageIncludingActivity = m.messages[m.messages.length - 1];
+  const messages = m.messages.filter(
+    message => !isScheduledSmsRoutingCopy(message)
+  );
+  const lastMessageIncludingActivity = messages[messages.length - 1];
 
-  const nonActivityMessages = m.messages.filter(
+  const nonActivityMessages = messages.filter(
     message => message.message_type !== 2
   );
   const lastNonActivityMessageInStore =
     nonActivityMessages[nonActivityMessages.length - 1];
 
-  const lastNonActivityMessageFromAPI = m.last_non_activity_message;
+  const lastNonActivityMessageFromAPI = isScheduledSmsRoutingCopy(
+    m.last_non_activity_message
+  )
+    ? null
+    : m.last_non_activity_message;
 
   // If API value and store value for last non activity message
   // is empty, then return the last activity message

@@ -14,5 +14,12 @@ app/javascript/dashboard/components-next/message/bubbles/Base.vue
 app/javascript/dashboard/components-next/message/MessageError.vue
 app/javascript/dashboard/components-next/message/fluxFailureReason.js
 app/javascript/dashboard/components-next/message/specs/FluxDelivery.spec.js
+app/javascript/dashboard/components-next/message/specs/ScheduledSmsDisplay.spec.js
+app/javascript/dashboard/components-next/message/MessageList.vue
+app/javascript/dashboard/components/widgets/conversation/MessagesView.vue
+app/javascript/dashboard/helper/conversationHelper.js
+app/javascript/dashboard/helper/specs/conversationHelper.spec.js
+app/javascript/dashboard/components-next/Conversation/ConversationCard/CardMessagePreview.vue
+app/javascript/dashboard/components-next/Conversation/ConversationCard/CardMessagePreviewWithMeta.vue
 app/javascript/dashboard/store/modules/conversations/index.js
 app/javascript/dashboard/store/modules/specs/conversations/fluxDelivery.spec.js

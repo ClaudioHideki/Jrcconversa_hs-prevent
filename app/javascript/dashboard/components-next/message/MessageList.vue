@@ -5,6 +5,7 @@ import { MESSAGE_TYPES } from './constants.js';
 import { useCamelCase } from 'dashboard/composables/useTransformKeys';
 import { useMapGetter } from 'dashboard/composables/store.js';
 import MessageApi from 'dashboard/api/inbox/message.js';
+import { isScheduledSmsRoutingCopy } from 'dashboard/helper/conversationHelper';
 
 /**
  * Props definition for the component
@@ -42,10 +43,13 @@ const props = defineProps({
 const emit = defineEmits(['retry']);
 
 const allMessages = computed(() => {
-  return useCamelCase(props.messages, {
-    deep: true,
-    stopPaths: ['content_attributes.translations'],
-  });
+  return useCamelCase(
+    props.messages.filter(message => !isScheduledSmsRoutingCopy(message)),
+    {
+      deep: true,
+      stopPaths: ['content_attributes.translations'],
+    }
+  );
 });
 
 const currentChat = useMapGetter('getSelectedChat');

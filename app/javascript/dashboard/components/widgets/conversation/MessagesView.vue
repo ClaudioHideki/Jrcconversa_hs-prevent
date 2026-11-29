@@ -26,6 +26,7 @@ import { calculateScrollTop } from './helpers/scrollTopCalculationHelper';
 import { LocalStorage } from 'shared/helpers/localStorage';
 import {
   filterDuplicateSourceMessages,
+  isScheduledSmsRoutingCopy,
   getReadMessages,
   getUnreadMessages,
 } from 'dashboard/helper/conversationHelper';
@@ -131,7 +132,9 @@ export default {
       return '';
     },
     getMessages() {
-      const messages = this.currentChat.messages || [];
+      const messages = (this.currentChat.messages || []).filter(
+        message => !isScheduledSmsRoutingCopy(message)
+      );
       if (this.isAWhatsAppChannel) {
         return filterDuplicateSourceMessages(messages);
       }

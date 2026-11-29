@@ -34,6 +34,11 @@ original adapter from sending. Creation and reservation share a transaction and
 row lock. The linked message uses the ordinary provider adapter and callbacks;
 its status is reflected on the original. Replies enter the actual provider inbox.
 The two conversation histories remain separate and no historical rows are moved.
+The dashboard hides internal routing copies (identified by their exact reserved
+source ID and linked target message ID) from message threads and card previews.
+Only the actual provider message remains visible as the outgoing SMS. The routing
+records remain stored for status synchronization and audit; existing unrelated
+messages and replies remain visible. This does not merge or delete conversations.
 
 Scheduled messages do not activate Twilio's 60-second Flux fallback, which could
 otherwise violate the timetable. Text only is supported; attachments fail safely

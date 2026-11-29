@@ -334,6 +334,29 @@ async function test(name, fn) {
       await page.evaluate(() => document.documentElement.classList.add('dark'));
       await page.screenshot({ path: path.join(out, 'browser-sms-selector-hidden-dark.png'), fullPage: true });
     });
+    await test('Only the actual provider SMS is visible; routing copy stays hidden', async () => {
+      await context.route('**/messages**', async route => {
+        if (route.request().method() !== 'GET' || !new URL(route.request().url()).pathname.endsWith('/messages')) return route.continue();
+        const response = await route.fetch({ maxRedirects: 0 });
+        const body = await response.json();
+        const sample = body.payload.find(item => item.message_type === 1);
+        assert.ok(sample, 'A real isolated outgoing fixture must exist');
+        body.payload.push(
+          { ...sample, id: 900101, content: 'INTERNAL_ROUTING_COPY_ONLY',
+            source_id: 'sms-scheduled-900102', status: 'delivered',
+            content_attributes: { sms_scheduled_route: { message_id: 900102, state: 'delivered' } } },
+          { ...sample, id: 900102, content: 'ACTUAL_PROVIDER_SMS_ONLY',
+            source_id: 'SM-isolated-provider', status: 'delivered',
+            content_attributes: { sms_scheduled_origin_id: 900101 } },
+        );
+        return route.fulfill({ response, json: body });
+      });
+      await page.goto(`${origin}/app/accounts/${fixture.account_id}/inbox/${fixture.inbox_id}/conversations/${conversation.display_id}`, { waitUntil: 'networkidle' });
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByText('ACTUAL_PROVIDER_SMS_ONLY', { exact: true }).waitFor();
+      assert.equal(await page.getByText('INTERNAL_ROUTING_COPY_ONLY', { exact: true }).count(), 0);
+      await page.screenshot({ path: path.join(out, 'browser-sms-provider-only.png'), fullPage: true });
+    });
     assert.deepEqual(errors, []);
     assert.equal(results.filter(result => result.status === 'FAIL').length, 0, 'Every browser scenario must pass');
   } catch (error) {

@@ -40,4 +40,5 @@ app/javascript/dashboard/store/modules/specs/inboxes/mutations.spec.js
 app/javascript/shared/mixins/specs/inboxMixin.spec.js
 app/javascript/dashboard/routes/dashboard/conversation/specs/ConversationView.spec.js
 app/javascript/dashboard/components-next/message/specs/FluxDelivery.spec.js
+app/javascript/dashboard/components-next/message/specs/ScheduledSmsDisplay.spec.js
 app/javascript/dashboard/store/modules/specs/conversations/fluxDelivery.spec.js
