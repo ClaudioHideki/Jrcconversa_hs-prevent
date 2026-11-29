@@ -49,6 +49,7 @@ other_message.update!(source_id: "JRC-SMS-#{other_message.id}",
                       content_attributes: { flux_partner_id: "JRC-SMS-#{other_message.id}", flux_phone: '5511999999999' })
 File.write('tmp/ci-evidence/browser-fixtures.json', JSON.pretty_generate(
   account_id: account.id, inbox_id: inbox.id, conversations: conversations, delivery_id: message.id,
+  routing_origin_id: routing_origin.id, routing_target_id: routing_target.id,
   callback_token: channel.flux_secrets.fetch('callback_token'), source_id: message.source_id, rejections: rejections,
   other: { account_id: other_account.id, display_id: other_conversation.display_id, source_id: other_message.source_id,
            callback_token: other_channel.flux_secrets.fetch('callback_token') }

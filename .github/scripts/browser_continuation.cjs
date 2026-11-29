@@ -338,10 +338,10 @@ async function test(name, fn) {
       await page.goto(`${origin}/app/accounts/${fixture.account_id}/inbox/${fixture.inbox_id}/conversations/${conversation.display_id}`, { waitUntil: 'networkidle' });
       await page.reload({ waitUntil: 'networkidle' });
       await page.getByText(conversation.history, { exact: true }).waitFor();
-      assert.equal(await page.getByText('SMS vinculado ficticio exclusivo', { exact: true }).count(), 0);
+      assert.equal(await page.locator(`[data-message-id="${fixture.routing_origin_id}"]`).count(), 0);
       const targetConversation = fixture.conversations[1];
       await page.goto(`${origin}/app/accounts/${fixture.account_id}/inbox/${fixture.inbox_id}/conversations/${targetConversation.display_id}`, { waitUntil: 'networkidle' });
-      await page.getByText('SMS vinculado ficticio exclusivo', { exact: true }).waitFor();
+      await page.locator(`[data-message-id="${fixture.routing_target_id}"]`).getByText('SMS vinculado ficticio exclusivo', { exact: true }).waitFor();
       await page.screenshot({ path: path.join(out, 'browser-sms-provider-only.png'), fullPage: true });
     });
     assert.deepEqual(errors, []);
