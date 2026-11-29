@@ -192,6 +192,25 @@ describe('New conversation Flux SMS guard', () => {
     expect(state.message).toBe('Rascunho preservado');
   });
 
+  it.each(['isCreatingContact', 'isFetchingInboxes'])(
+    'blocks sending while %s is pending',
+    async pendingFlag => {
+      MessageApi.previewNewSms.mockResolvedValue({
+        data: { length: 3, limit: 160, excess: 0, empty: false, valid: true },
+      });
+      state.message = 'Olá';
+      await vi.advanceTimersByTimeAsync(200);
+      await wrapper.setProps({ [pendingFlag]: true });
+      const buttons = wrapper.findComponent({ name: 'ActionButtons' });
+      expect(buttons.props('disableSendButton')).toBe(true);
+      buttons.vm.$emit('sendMessage');
+      await flushPromises();
+      expect(wrapper.emitted('createConversation')).toBeUndefined();
+      await wrapper.setProps({ [pendingFlag]: false });
+      expect(buttons.props('disableSendButton')).toBe(false);
+    }
+  );
+
   it.each([159, 160, 161])(
     'guards the %i boundary without changing the draft',
     async length => {

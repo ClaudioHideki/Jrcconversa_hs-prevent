@@ -80,7 +80,12 @@ const fluxSmsVariables = computed(() => ({
   revision: props.smsPreviewRevision,
 }));
 
-const isCreating = computed(() => props.contactConversationsUiFlags.isCreating);
+const isCreating = computed(
+  () =>
+    props.contactConversationsUiFlags.isCreating ||
+    props.isCreatingContact ||
+    props.isFetchingInboxes
+);
 
 const state = props.formState || {
   message: '',
