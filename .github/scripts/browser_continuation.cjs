@@ -269,6 +269,43 @@ async function test(name, fn) {
       assert.ok(response.status() >= 200 && response.status() < 300);
       await popup.waitFor({ state: 'hidden' });
     });
+    await context.route('**/contactable_inboxes', async route => {
+      const response = await route.fetch({ maxRedirects: 0 });
+      const body = await response.json();
+      const flux = body.payload.find(item => item.inbox.id === fixture.inbox_id);
+      assert.ok(flux, 'The real authorized Flux inbox must remain available');
+      body.payload = [
+        { ...flux, inbox: { ...flux.inbox, sms_scheduled_routing: true } },
+        { source_id: flux.source_id, inbox: {
+          id: 900001, name: 'Synthetic technical SMS', channel_type: 'Channel::TwilioSms',
+          medium: 'sms', sms_scheduled_routing: true,
+        } },
+      ];
+      return route.fulfill({ response, json: body });
+    });
+    await test('Scheduled pair hides Via and technical inbox labels without a replacement', async () => {
+      await page.locator('button:has(.i-lucide-pen-line)').first().click();
+      await popup.waitFor();
+      await popup.getByPlaceholder(/Digite pelo menos/).fill('aaaa');
+      await popup.getByRole('button').filter({ hasText: conversation.name }).first().click();
+      counter = popup.getByTestId('flux-sms-counter');
+      await counter.waitFor();
+      assert.equal(await popup.getByText(/^Via:$/).count(), 0);
+      assert.ok(!(await popup.innerText()).includes('SMS automático'));
+      assert.ok(!(await popup.innerText()).includes('Synthetic technical SMS'));
+      assert.ok(!(await popup.innerText()).includes('SMS_2 Teste Isolado'));
+      await page.screenshot({ path: path.join(out, 'browser-sms-selector-hidden-light.png'), fullPage: true });
+    });
+    await test('Automatically selected SMS keeps exact preview and send limits', async () => {
+      editor = popup.locator('[contenteditable="true"]').first();
+      send = popup.getByRole('button', { name: /^Enviar/ });
+      await setMessage(editor, counter, 'a'.repeat(160));
+      assert.equal(await send.isDisabled(), false);
+      await setMessage(editor, counter, 'a'.repeat(161));
+      assert.equal(await send.isDisabled(), true);
+      await page.evaluate(() => document.documentElement.classList.add('dark'));
+      await page.screenshot({ path: path.join(out, 'browser-sms-selector-hidden-dark.png'), fullPage: true });
+    });
     assert.deepEqual(errors, []);
     assert.equal(results.filter(result => result.status === 'FAIL').length, 0, 'Every browser scenario must pass');
   } catch (error) {

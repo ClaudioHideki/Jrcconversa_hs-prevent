@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { useVuelidate } from '@vuelidate/core';
 import { required, requiredIf } from '@vuelidate/validators';
 import { INBOX_TYPES, isVoiceCallEnabled } from 'dashboard/helper/inbox';
@@ -66,6 +66,7 @@ const showInboxesDropdown = ref(false);
 const showCcEmailsDropdown = ref(false);
 const showBccEmailsDropdown = ref(false);
 const fluxSmsValidation = ref(null);
+const automaticallySelectedInbox = ref(null);
 
 const isFluxSms = computed(
   () =>
@@ -174,6 +175,19 @@ const newMessagePayload = () => {
 
 const contactableInboxesList = computed(() => {
   return buildContactableInboxesList(props.selectedContact?.contactInboxes);
+});
+
+const automaticSmsInbox = computed(() => {
+  const inboxes = contactableInboxesList.value;
+  if (inboxes.length !== 2) return null;
+  if (!inboxes.every(inbox => inbox.smsScheduledRouting === true)) return null;
+  const twilio = inboxes.find(
+    inbox => inbox.channelType === INBOX_TYPES.TWILIO && inbox.medium === 'sms'
+  );
+  const flux = inboxes.find(
+    inbox => inbox.channelType === INBOX_TYPES.SMS && inbox.provider === 'flux'
+  );
+  return twilio && flux ? flux : null;
 });
 
 const showNoInboxAlert = computed(() => {
@@ -394,6 +408,27 @@ useKeyboardEvents({
     allowOnFocusedInput: true,
   },
 });
+
+watch(
+  [automaticSmsInbox, () => props.targetInbox],
+  ([automatic, current]) => {
+    if (automatic) {
+      automaticallySelectedInbox.value = automatic.id;
+      showInboxesDropdown.value = false;
+      if (
+        current?.id !== automatic.id ||
+        current?.sourceId !== automatic.sourceId
+      ) {
+        handleInboxAction(automatic);
+      }
+    } else if (automaticallySelectedInbox.value !== null) {
+      const previousId = automaticallySelectedInbox.value;
+      automaticallySelectedInbox.value = null;
+      if (current?.id === previousId) removeTargetInbox(null);
+    }
+  },
+  { immediate: true }
+);
 </script>
 
 <template>
@@ -419,7 +454,7 @@ useKeyboardEvents({
       />
       <InboxEmptyState v-if="showNoInboxAlert" />
       <InboxSelector
-        v-else
+        v-else-if="!automaticSmsInbox"
         :target-inbox="targetInbox"
         :selected-contact="selectedContact"
         :show-inboxes-dropdown="showInboxesDropdown"

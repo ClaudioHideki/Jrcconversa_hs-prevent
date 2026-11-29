@@ -1,6 +1,12 @@
 class Sms::ScheduledRoutingService
   KEY = 'sms_scheduled_route'.freeze
 
+  def self.enabled_for?(inbox)
+    target_for(inbox).present?
+  rescue ArgumentError, ActiveRecord::RecordNotFound
+    false
+  end
+
   def self.target_for(inbox, now: Time.current)
     ids = %w[SMS_SCHEDULE_TWILIO_INBOX_ID SMS_SCHEDULE_FLUX_INBOX_ID].map { |key| ENV[key].to_s }
     return unless ids.include?(inbox.id.to_s)

@@ -1,5 +1,13 @@
 # SMS provider timetable
 
+When the contact's only available inboxes are the two configured SMS inboxes,
+the new-conversation composer hides the entire Via field and selects the SMS
+route automatically, without an extra label. The inboxes stay in Settings and
+retain their separate histories. If other channels are available, permissions
+allow only one of the pair, or the schedule is disabled/invalid, the ordinary
+selector remains available. Switching contacts refreshes the destination and
+preserves the text draft. The worker still makes the final time-based decision.
+
 Opt in by setting both environment variables on Rails and Sidekiq:
 
 ```

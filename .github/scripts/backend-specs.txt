@@ -23,3 +23,4 @@ spec/requests/webhooks/flux_batches_spec.rb
 spec/services/sms/flux_status_lookup_spec.rb
 spec/jobs/sms/fetch_flux_status_job_spec.rb
 spec/services/sms/scheduled_routing_service_spec.rb
+spec/requests/api/v1/accounts/scheduled_sms_inboxes_spec.rb

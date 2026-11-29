@@ -25,3 +25,4 @@ app/services/sms/flux_status_lookup.rb
 app/jobs/sms/fetch_flux_status_job.rb
 app/services/sms/scheduled_routing_service.rb
 spec/services/sms/scheduled_routing_service_spec.rb
+spec/requests/api/v1/accounts/scheduled_sms_inboxes_spec.rb

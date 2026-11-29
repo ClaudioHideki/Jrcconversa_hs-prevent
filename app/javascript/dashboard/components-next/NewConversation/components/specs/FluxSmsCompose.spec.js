@@ -15,6 +15,24 @@ vi.mock('dashboard/composables/useKeyboardEvents', () => ({
 }));
 
 describe('New conversation Flux SMS guard', () => {
+  const scheduledInboxes = [
+    {
+      id: 4,
+      name: 'SMS_2',
+      channelType: 'Channel::Sms',
+      provider: 'flux',
+      smsScheduledRouting: true,
+      sourceId: '+5511999999999',
+    },
+    {
+      id: 6,
+      name: 'SMS',
+      channelType: 'Channel::TwilioSms',
+      medium: 'sms',
+      smsScheduledRouting: true,
+      sourceId: '+5511999999999',
+    },
+  ];
   let wrapper;
   let state;
   let flags;
@@ -55,6 +73,88 @@ describe('New conversation Flux SMS guard', () => {
     vi.clearAllTimers();
     vi.useRealTimers();
     config.global.plugins[0].global.locale.value = 'en';
+  });
+
+  it('selects SMS and hides the Via field without a replacement label', async () => {
+    await wrapper.setProps({
+      targetInbox: null,
+      selectedContact: { id: 3, contactInboxes: scheduledInboxes },
+    });
+    const selected = wrapper.emitted('updateTargetInbox').at(-1)[0];
+    expect(selected.id).toBe(4);
+    expect(selected.sourceId).toBe('+5511999999999');
+    expect(wrapper.findComponent({ name: 'InboxSelector' }).exists()).toBe(
+      false
+    );
+    expect(wrapper.text()).not.toContain('SMS automático');
+    expect(wrapper.text()).not.toContain('SMS_2');
+  });
+
+  it('keeps the normal selector when disabled or only one inbox is accessible', async () => {
+    await wrapper.setProps({
+      selectedContact: {
+        id: 3,
+        contactInboxes: scheduledInboxes.map(inbox => ({
+          ...inbox,
+          smsScheduledRouting: false,
+        })),
+      },
+    });
+    expect(wrapper.findComponent({ name: 'InboxSelector' }).exists()).toBe(
+      true
+    );
+    await wrapper.setProps({
+      selectedContact: { id: 3, contactInboxes: [scheduledInboxes[0]] },
+    });
+    expect(wrapper.findComponent({ name: 'InboxSelector' }).exists()).toBe(
+      true
+    );
+    expect(wrapper.emitted('updateTargetInbox')).toBeUndefined();
+  });
+
+  it('keeps other channels selectable instead of forcing SMS', async () => {
+    await wrapper.setProps({
+      targetInbox: null,
+      selectedContact: {
+        id: 3,
+        contactInboxes: [
+          ...scheduledInboxes,
+          { id: 9, name: 'Email', channelType: 'Channel::Email' },
+        ],
+      },
+    });
+    expect(wrapper.findComponent({ name: 'InboxSelector' }).exists()).toBe(
+      true
+    );
+    expect(wrapper.emitted('updateTargetInbox')).toBeUndefined();
+  });
+
+  it('refreshes the destination on contact changes while preserving the draft', async () => {
+    state.message = 'Rascunho preservado';
+    await wrapper.setProps({
+      targetInbox: null,
+      selectedContact: { id: 3, contactInboxes: scheduledInboxes },
+    });
+    await wrapper.setProps({
+      targetInbox: wrapper.emitted('updateTargetInbox').at(-1)[0],
+    });
+    await wrapper.setProps({
+      selectedContact: {
+        id: 8,
+        contactInboxes: scheduledInboxes.map(inbox => ({
+          ...inbox,
+          sourceId: '+5521999999999',
+        })),
+      },
+    });
+    const selected = wrapper.emitted('updateTargetInbox').at(-1)[0];
+    expect(selected.sourceId).toBe('+5521999999999');
+    expect(state.message).toBe('Rascunho preservado');
+    await wrapper.setProps({
+      selectedContact: { id: 9, contactInboxes: [] },
+    });
+    expect(wrapper.emitted('updateTargetInbox').at(-1)[0]).toBeNull();
+    expect(state.message).toBe('Rascunho preservado');
   });
 
   it.each([159, 160, 161])(
