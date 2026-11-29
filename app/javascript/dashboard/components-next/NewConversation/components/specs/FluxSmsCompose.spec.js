@@ -91,7 +91,7 @@ describe('New conversation Flux SMS guard', () => {
     expect(wrapper.text()).not.toContain('SMS_2');
   });
 
-  it('keeps the normal selector when disabled or only one inbox is accessible', async () => {
+  it('keeps the normal selector when automatic routing is disabled', async () => {
     await wrapper.setProps({
       selectedContact: {
         id: 3,
@@ -105,12 +105,29 @@ describe('New conversation Flux SMS guard', () => {
       true
     );
     await wrapper.setProps({
-      selectedContact: { id: 3, contactInboxes: [scheduledInboxes[0]] },
+      selectedContact: {
+        id: 3,
+        contactInboxes: [
+          { ...scheduledInboxes[0], smsScheduledRouting: false },
+        ],
+      },
     });
     expect(wrapper.findComponent({ name: 'InboxSelector' }).exists()).toBe(
       true
     );
     expect(wrapper.emitted('updateTargetInbox')).toBeUndefined();
+  });
+
+  it('automatically selects a single permitted scheduled inbox without revealing its peer', async () => {
+    await wrapper.setProps({
+      targetInbox: null,
+      availableInboxes: [scheduledInboxes[1]],
+      selectedContact: { id: 3, contactInboxes: [scheduledInboxes[1]] },
+    });
+    expect(wrapper.findComponent({ name: 'InboxSelector' }).exists()).toBe(
+      false
+    );
+    expect(wrapper.emitted('updateTargetInbox').at(-1)[0].id).toBe(6);
   });
 
   it('keeps other channels selectable instead of forcing SMS', async () => {

@@ -180,7 +180,7 @@ const contactableInboxesList = computed(() => {
 
 const automaticSmsInbox = computed(() => {
   const inboxes = contactableInboxesList.value;
-  if (inboxes.length !== 2) return null;
+  if (!inboxes.length || inboxes.length > 2) return null;
   if (!inboxes.every(inbox => inbox.smsScheduledRouting === true)) return null;
   if (
     !inboxes.every(inbox =>
@@ -195,6 +195,7 @@ const automaticSmsInbox = computed(() => {
   const flux = inboxes.find(
     inbox => inbox.channelType === INBOX_TYPES.SMS && inbox.provider === 'flux'
   );
+  if (inboxes.length === 1) return flux || twilio || null;
   return twilio && flux ? flux : null;
 });
 
