@@ -2,6 +2,10 @@ import { shallowMount, flushPromises } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import { reactive } from 'vue';
 import ComposeConversation from '../../ComposeConversation.vue';
+import {
+  createNewContact,
+  fetchContactableInboxes,
+} from '../../helpers/composeConversationHelper';
 
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/composables/useUISettings', () => ({
@@ -14,7 +18,7 @@ vi.mock(
     createNewContact: vi.fn(),
     fetchContactableInboxes: vi.fn().mockResolvedValue([]),
     processContactableInboxes: () => [],
-    mergeInboxDetails: () => [],
+    mergeInboxDetails: inboxes => inboxes,
   })
 );
 
@@ -24,6 +28,8 @@ describe('New Flux conversation draft lifecycle', () => {
   let form;
   let draft;
   beforeEach(async () => {
+    fetchContactableInboxes.mockReset().mockResolvedValue([]);
+    createNewContact.mockReset();
     const flags = reactive({ isCreating: false });
     create = vi.fn();
     const store = createStore({
@@ -71,6 +77,93 @@ describe('New Flux conversation draft lifecycle', () => {
     draft.message = '{{contact.name}}';
   });
   afterEach(() => wrapper.unmount());
+
+  it('keeps the latest contact destination when inbox responses arrive out of order', async () => {
+    let resolveA;
+    let resolveB;
+    fetchContactableInboxes
+      .mockReturnValueOnce(
+        new Promise(resolve => {
+          resolveA = resolve;
+        })
+      )
+      .mockReturnValueOnce(
+        new Promise(resolve => {
+          resolveB = resolve;
+        })
+      );
+    form.vm.$emit('updateSelectedContact', { id: 31, name: 'A' });
+    form.vm.$emit('updateSelectedContact', { id: 32, name: 'B' });
+    const destination = [{ id: 4, sourceId: '+5521999999999' }];
+    resolveB(destination);
+    await flushPromises();
+    resolveA([{ id: 4, sourceId: '+5511999999999' }]);
+    await flushPromises();
+    expect(form.props('selectedContact').id).toBe(32);
+    expect(form.props('selectedContact').contactInboxes).toEqual(destination);
+    expect(draft.message).toBe('{{contact.name}}');
+  });
+
+  it('does not clear the current loading state when an older request fails', async () => {
+    let rejectA;
+    let resolveB;
+    fetchContactableInboxes
+      .mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          rejectA = reject;
+        })
+      )
+      .mockReturnValueOnce(
+        new Promise(resolve => {
+          resolveB = resolve;
+        })
+      );
+    form.vm.$emit('updateSelectedContact', { id: 31, name: 'A' });
+    form.vm.$emit('updateSelectedContact', { id: 32, name: 'B' });
+    rejectA(new Error('Stale failure'));
+    await flushPromises();
+    expect(form.props('isFetchingInboxes')).toBe(true);
+    resolveB([]);
+    await flushPromises();
+    expect(form.props('isFetchingInboxes')).toBe(false);
+    expect(form.props('selectedContact').id).toBe(32);
+  });
+
+  it('ignores inbox responses after the selected contact is cleared', async () => {
+    let resolve;
+    fetchContactableInboxes.mockReturnValueOnce(
+      new Promise(done => {
+        resolve = done;
+      })
+    );
+    form.vm.$emit('updateSelectedContact', { id: 31, name: 'A' });
+    form.vm.$emit('clearSelectedContact');
+    resolve([{ id: 4, sourceId: '+5511999999999' }]);
+    await flushPromises();
+    expect(form.props('selectedContact')).toBeNull();
+    expect(form.props('targetInbox')).toBeNull();
+    expect(form.props('isFetchingInboxes')).toBe(false);
+  });
+
+  it('does not replace a newer selection when contact creation finishes late', async () => {
+    let resolve;
+    createNewContact.mockReturnValueOnce(
+      new Promise(done => {
+        resolve = done;
+      })
+    );
+    form.vm.$emit('updateSelectedContact', {
+      action: 'create',
+      value: '+5511999999999',
+    });
+    form.vm.$emit('updateSelectedContact', { id: 32, name: 'B' });
+    await flushPromises();
+    resolve({ id: 31, name: 'A' });
+    await flushPromises();
+    expect(form.props('selectedContact').id).toBe(32);
+    expect(form.props('isCreatingContact')).toBe(false);
+    expect(draft.message).toBe('{{contact.name}}');
+  });
 
   it.each([422, 429, 500, 'network'])(
     'preserves Liquid and form content after %s',

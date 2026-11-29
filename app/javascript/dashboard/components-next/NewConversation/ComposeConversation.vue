@@ -47,6 +47,7 @@ const isCreatingContact = ref(false);
 const isFetchingInboxes = ref(false);
 const isSearching = ref(false);
 const smsPreviewRevision = ref(0);
+let contactSelectionRevision = 0;
 
 const formState = reactive({
   message: '',
@@ -108,14 +109,20 @@ const resetContacts = () => {
 };
 
 const handleSelectedContact = async ({ value, action, ...rest }) => {
+  contactSelectionRevision += 1;
+  const revision = contactSelectionRevision;
+  isCreatingContact.value = false;
+  isFetchingInboxes.value = false;
   let contact;
   if (action === 'create') {
     isCreatingContact.value = true;
     try {
       contact = await createNewContact(value);
+      if (revision !== contactSelectionRevision) return;
       isCreatingContact.value = false;
     } catch (error) {
-      isCreatingContact.value = false;
+      if (revision === contactSelectionRevision)
+        isCreatingContact.value = false;
       return;
     }
   } else {
@@ -127,6 +134,7 @@ const handleSelectedContact = async ({ value, action, ...rest }) => {
     isFetchingInboxes.value = true;
     try {
       const contactableInboxes = await fetchContactableInboxes(contact.id);
+      if (revision !== contactSelectionRevision) return;
       // Merge the processed contactableInboxes with the inboxesList
       selectedContact.value.contactInboxes = mergeInboxDetails(
         contactableInboxes,
@@ -135,7 +143,8 @@ const handleSelectedContact = async ({ value, action, ...rest }) => {
 
       isFetchingInboxes.value = false;
     } catch (error) {
-      isFetchingInboxes.value = false;
+      if (revision === contactSelectionRevision)
+        isFetchingInboxes.value = false;
     }
   }
 };
@@ -147,12 +156,18 @@ const handleTargetInbox = inbox => {
 };
 
 const clearSelectedContact = () => {
+  contactSelectionRevision += 1;
+  isCreatingContact.value = false;
+  isFetchingInboxes.value = false;
   selectedContact.value = null;
   targetInbox.value = null;
   clearFormState();
 };
 
 const closeCompose = () => {
+  contactSelectionRevision += 1;
+  isCreatingContact.value = false;
+  isFetchingInboxes.value = false;
   popoverRef.value?.hide();
   if (!props.contactId) {
     // If contactId is passed as prop
