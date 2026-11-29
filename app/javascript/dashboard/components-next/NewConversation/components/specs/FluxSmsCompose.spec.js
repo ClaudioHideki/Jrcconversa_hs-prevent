@@ -50,6 +50,7 @@ describe('New conversation Flux SMS guard', () => {
     wrapper = shallowMount(Form, {
       props: {
         accountId: 2,
+        availableInboxes: scheduledInboxes,
         selectedContact: { id: 3, name: 'Ana', contactInboxes: [] },
         targetInbox: {
           id: 4,
@@ -127,6 +128,23 @@ describe('New conversation Flux SMS guard', () => {
       true
     );
     expect(wrapper.emitted('updateTargetInbox')).toBeUndefined();
+  });
+
+  it('does not trust contact metadata as permission to select a hidden inbox', async () => {
+    await wrapper.setProps({
+      targetInbox: null,
+      availableInboxes: [scheduledInboxes[1]],
+      selectedContact: { id: 3, contactInboxes: scheduledInboxes },
+    });
+    expect(wrapper.findComponent({ name: 'InboxSelector' }).exists()).toBe(
+      true
+    );
+    expect(wrapper.emitted('updateTargetInbox')).toBeUndefined();
+    await wrapper.setProps({ availableInboxes: scheduledInboxes });
+    expect(wrapper.findComponent({ name: 'InboxSelector' }).exists()).toBe(
+      false
+    );
+    expect(wrapper.emitted('updateTargetInbox').at(-1)[0].id).toBe(4);
   });
 
   it('refreshes the destination on contact changes while preserving the draft', async () => {

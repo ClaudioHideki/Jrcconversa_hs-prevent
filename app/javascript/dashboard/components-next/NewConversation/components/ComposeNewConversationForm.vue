@@ -30,6 +30,7 @@ import FluxSmsCounter from 'dashboard/components/widgets/conversation/FluxSmsCou
 
 const props = defineProps({
   accountId: { type: Number, default: null },
+  availableInboxes: { type: Array, default: () => [] },
   smsPreviewRevision: { type: Number, default: 0 },
   contacts: { type: Array, default: () => [] },
   contactId: { type: String, default: null },
@@ -181,6 +182,13 @@ const automaticSmsInbox = computed(() => {
   const inboxes = contactableInboxesList.value;
   if (inboxes.length !== 2) return null;
   if (!inboxes.every(inbox => inbox.smsScheduledRouting === true)) return null;
+  if (
+    !inboxes.every(inbox =>
+      props.availableInboxes.some(available => available.id === inbox.id)
+    )
+  ) {
+    return null;
+  }
   const twilio = inboxes.find(
     inbox => inbox.channelType === INBOX_TYPES.TWILIO && inbox.medium === 'sms'
   );

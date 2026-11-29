@@ -265,6 +265,7 @@ onMounted(() => resetContacts());
     <template #content>
       <ComposeNewConversationForm
         :account-id="accountId"
+        :available-inboxes="inboxesList"
         :sms-preview-revision="smsPreviewRevision"
         :form-state="formState"
         :contacts="contacts"

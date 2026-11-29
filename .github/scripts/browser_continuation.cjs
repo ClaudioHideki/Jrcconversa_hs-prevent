@@ -269,6 +269,19 @@ async function test(name, fn) {
       assert.ok(response.status() >= 200 && response.status() < 300);
       await popup.waitFor({ state: 'hidden' });
     });
+    await context.route('**/inboxes', async route => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch({ maxRedirects: 0 });
+      const body = await response.json();
+      const flux = body.payload.find(item => item.id === fixture.inbox_id);
+      assert.ok(flux, 'The real authorized Flux inbox must remain available');
+      body.payload = [
+        { ...flux, sms_scheduled_routing: true },
+        { ...flux, id: 900001, name: 'Synthetic technical SMS',
+          channel_type: 'Channel::TwilioSms', medium: 'sms', sms_scheduled_routing: true },
+      ];
+      return route.fulfill({ response, json: body });
+    });
     await context.route('**/contactable_inboxes', async route => {
       const response = await route.fetch({ maxRedirects: 0 });
       const body = await response.json();
@@ -284,6 +297,7 @@ async function test(name, fn) {
       return route.fulfill({ response, json: body });
     });
     await test('Scheduled pair hides Via and technical inbox labels without a replacement', async () => {
+      await page.reload({ waitUntil: 'networkidle' });
       await page.locator('button:has(.i-lucide-pen-line)').first().click();
       await popup.waitFor();
       await popup.getByPlaceholder(/Digite pelo menos/).fill('aaaa');
