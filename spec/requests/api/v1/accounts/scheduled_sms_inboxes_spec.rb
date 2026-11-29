@@ -24,6 +24,7 @@ RSpec.describe 'Scheduled SMS inbox presentation', type: :request do
       expect(response).to have_http_status(:ok)
       inboxes = response.parsed_body.fetch('payload').pluck('inbox')
       expect(inboxes.count { |inbox| inbox['sms_scheduled_routing'] }).to eq(2)
+      expect(inboxes.find { |inbox| inbox['id'] == twilio.inbox.id }['medium']).to eq('sms')
       expect(response.body).not_to include('auth_token', 'flux_code', 'callback_token')
     end
   end
