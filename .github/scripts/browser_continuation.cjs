@@ -190,7 +190,7 @@ async function test(name, fn) {
       assert.ok((await page.locator('body').innerText()).includes(conversation.history));
     });
     await page.locator('button:has(.i-lucide-pen-line)').first().click();
-    const popup = page.getByTestId('compose-conversation-form');
+    let popup = page.getByTestId('compose-conversation-form');
     await popup.waitFor();
     await popup.getByPlaceholder(/Digite pelo menos/).fill('aaaa');
     await popup.getByRole('button').filter({ hasText: conversation.name }).first().click();
@@ -269,6 +269,14 @@ async function test(name, fn) {
       assert.ok(response.status() >= 200 && response.status() < 300);
       await popup.waitFor({ state: 'hidden' });
     });
+    // The paired-inbox contract uses a fresh profile so the earlier single-inbox
+    // IndexedDB cache cannot replace the mocked authorized inbox response.
+    await context.close();
+    context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, locale: 'pt-BR' });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+    await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort('blockedbyclient'));
+    page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.message));
     await context.route('**/inboxes', async route => {
       if (route.request().method() !== 'GET') return route.continue();
       const response = await route.fetch({ maxRedirects: 0 });
@@ -297,7 +305,13 @@ async function test(name, fn) {
       return route.fulfill({ response, json: body });
     });
     await test('Scheduled pair hides Via and technical inbox labels without a replacement', async () => {
-      await page.reload({ waitUntil: 'networkidle' });
+      await page.goto(`${origin}/app/login`, { waitUntil: 'networkidle' });
+      await page.getByTestId('email_input').fill('browser@example.invalid');
+      await page.getByTestId('password_input').fill('Isolated-browser-only-2026!');
+      await page.getByTestId('submit_button').click();
+      await page.waitForURL(url => !url.pathname.includes('/login'));
+      await page.goto(`${origin}/app/accounts/${fixture.account_id}/inbox/${fixture.inbox_id}/conversations/${conversation.display_id}`, { waitUntil: 'networkidle' });
+      popup = page.getByTestId('compose-conversation-form');
       await page.locator('button:has(.i-lucide-pen-line)').first().click();
       await popup.waitFor();
       await popup.getByPlaceholder(/Digite pelo menos/).fill('aaaa');
