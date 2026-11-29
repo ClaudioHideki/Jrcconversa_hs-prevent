@@ -28,6 +28,16 @@ rejections = ['BLOQUEADA', 'NAO ENTREGUE'].map do |status|
                  content_attributes: { flux_partner_id: "JRC-SMS-#{record.id}", flux_phone: '5511999999999' })
   { id: record.id, source_id: record.source_id, status: status }
 end
+routing_text = 'SMS vinculado ficticio exclusivo'
+routing_origin = conversation.messages.create!(account: account, inbox: inbox, sender: user, content: routing_text, message_type: :outgoing)
+routing_target = account.conversations.find(conversations.last[:id]).messages.create!(
+  account: account, inbox: inbox, sender: user, content: routing_text, message_type: :outgoing,
+  content_attributes: { sms_scheduled_origin_id: routing_origin.id }
+)
+routing_origin.update!(source_id: "sms-scheduled-#{routing_target.id}", content_attributes: {
+                         sms_scheduled_route: { message_id: routing_target.id, inbox_id: inbox.id, state: 'accepted' }
+                       })
+routing_target.update!(source_id: 'ISOLATED-PROVIDER-ID', status: :delivered)
 other_account = Account.create!(name: 'Other isolated account', locale: 'pt_BR')
 other_channel = other_account.sms_channels.create!(provider: 'flux', flux_account: 'other@example.invalid', flux_code: 'LOCAL-NO-SEND')
 other_inbox = other_account.inboxes.create!(name: 'Other isolated SMS inbox', channel: other_channel)
