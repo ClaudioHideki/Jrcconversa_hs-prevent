@@ -111,4 +111,34 @@ RSpec.describe 'SMS Flux reports', type: :request do
     get "#{path}/messages", headers: admin.create_new_auth_token, params: dates.merge(status: 'invented')
     expect(response).to have_http_status(:unprocessable_entity)
   end
+
+  it 'keeps private outgoing and internal routing records as explicitly requested for the manual export' do
+    create(:message, account: account, inbox: channel.inbox, conversation: conversation, message_type: :outgoing, private: true,
+                     created_at: Time.iso8601('2026-12-05T12:00:00Z'))
+    create(:message, account: account, inbox: channel.inbox, conversation: conversation, message_type: :outgoing,
+                     source_id: 'sms-scheduled-99999', content_attributes: { sms_scheduled_route: { message_id: 99999 } },
+                     created_at: Time.iso8601('2026-12-05T12:00:00Z'))
+    get "#{path}/messages", headers: admin.create_new_auth_token, params: dates
+    expect(response.parsed_body.fetch('total')).to eq(2)
+  end
+
+  it 'allows a Super Admin to configure a native integration without changing messages or schema' do
+    super_admin = create(:user, type: 'SuperAdmin', account: account, role: :administrator)
+    expect do
+      patch path, headers: super_admin.create_new_auth_token, params: {
+        inbox_id: channel.inbox.id, integration: { name: 'Native test', sender: '5511000000000', interval: 45, enabled: true, user_ids: [agent.id] }
+      }
+    end.not_to change(Message, :count)
+    expect(response).to have_http_status(:ok)
+    expect(account.reload.custom_attributes.dig('sms_flux_reports', channel.inbox.id.to_s, 'interval')).to eq(45)
+  end
+
+  it 'rejects configuration grants for a user from another account' do
+    super_admin = create(:user, type: 'SuperAdmin', account: account, role: :administrator)
+    outsider = create(:user)
+    patch path, headers: super_admin.create_new_auth_token, params: {
+      inbox_id: channel.inbox.id, integration: { name: 'Bad grant', sender: '5511000000000', interval: 30, user_ids: [outsider.id] }
+    }
+    expect(response).to have_http_status(:unprocessable_entity)
+  end
 end

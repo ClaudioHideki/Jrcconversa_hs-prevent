@@ -11,7 +11,7 @@ class Sms::Reporting::Query
     raise ArgumentError, 'Invalid date interval' if @end_date < @start_date
 
     zone = Time.find_zone!(ZONE)
-    @scope = Message.joins(:conversation)
+    @scope = Message.reorder(nil).joins(:conversation)
                     .joins('LEFT JOIN contacts ON contacts.id = conversations.contact_id AND contacts.account_id = messages.account_id')
                     .where(account_id: account.id, inbox_id: inbox_ids, message_type: [0, 1])
                     .where(conversations: { account_id: account.id, inbox_id: inbox_ids })
