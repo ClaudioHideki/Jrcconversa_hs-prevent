@@ -1,4 +1,6 @@
 class SuperAdmin::Api::SmsFluxReportsController < Api::V1::Accounts::SmsFluxReportsController
+  include SmsFluxReportAdminSession
+
   skip_before_action :authenticate_user!
   skip_before_action :authenticate_access_token!
   skip_before_action :validate_bot_access_token!

@@ -734,7 +734,7 @@ Rails.application.routes.draw do
         get :impersonate, to: 'account_impersonations#show'
         get 'settings/inboxes', to: 'account_inboxes#index'
         get 'settings/inboxes/*path', to: 'account_inboxes#index'
-        get 'sms-flux(/:section)', to: 'account_inboxes#index'
+        get 'sms-flux(/:section)', to: 'sms_flux_reports#index'
         get 'settings', to: 'account_settings#show', defaults: { section: 'general' }
         get 'settings/:section', to: 'account_settings#show'
         post 'settings/:section/:resource', to: 'account_settings#create'

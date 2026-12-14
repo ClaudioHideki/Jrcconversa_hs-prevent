@@ -144,7 +144,7 @@ RSpec.describe 'SMS Flux reports', type: :request do
   end
 
   it 'provides a separate authenticated Super Admin configuration endpoint without requiring account membership' do
-    root = create(:user, type: 'SuperAdmin', account: create(:account), role: :administrator)
+    root = create(:super_admin)
     sign_in(root, scope: :super_admin)
     expect(account.account_users.where(user_id: root.id)).to be_empty
     patch "/super_admin/api/accounts/#{account.id}/sms_flux_reports", params: {
