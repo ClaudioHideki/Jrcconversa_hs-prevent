@@ -11,8 +11,10 @@ class Sms::Reporting::Query
     raise ArgumentError, 'Invalid date interval' if @end_date < @start_date
 
     zone = Time.find_zone!(ZONE)
-    @scope = Message.joins(conversation: :contact).where(account_id: account.id, inbox_id: inbox_ids, message_type: [0, 1], private: false)
-                    .where(conversations: { account_id: account.id, inbox_id: inbox_ids }, contacts: { account_id: account.id })
+    @scope = Message.joins(:conversation)
+                    .joins('LEFT JOIN contacts ON contacts.id = conversations.contact_id AND contacts.account_id = messages.account_id')
+                    .where(account_id: account.id, inbox_id: inbox_ids, message_type: [0, 1])
+                    .where(conversations: { account_id: account.id, inbox_id: inbox_ids })
                     .where('conversations.inbox_id = messages.inbox_id')
                     .where(created_at: zone.local(@start_date.year, @start_date.month, @start_date.day)...zone.local((@end_date + 1).year, (@end_date + 1).month, (@end_date + 1).day))
     apply_filters
@@ -100,7 +102,7 @@ class Sms::Reporting::Query
 
   def serialize(records)
     records.includes(conversation: :contact).map do |message|
-      phone = message.conversation.contact.phone_number.to_s.gsub(/\D/, '')
+      phone = message.conversation.contact&.phone_number.to_s.gsub(/\D/, '')
       sender = @configurations.dig(message.inbox_id.to_s, 'sender').to_s
       incoming = message.incoming?
       {

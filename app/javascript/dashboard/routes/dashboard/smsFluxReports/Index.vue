@@ -44,7 +44,6 @@ const page = ref(1);
 const error = ref('');
 const online = ref(false);
 const selectedMessage = ref(null);
-const chartRefs = ref([]);
 const settings = reactive({
   inbox_id: '',
   name: '',
@@ -59,12 +58,15 @@ let exportRequest;
 let revision = 0;
 let stopped = false;
 const integrations = computed(() => metadata.value?.integrations || []);
-const interval = computed(
-  () =>
-    integrations.value.find(
-      item => item.inbox_id === Number(applied.value.inbox_id)
-    )?.interval || 30
-);
+const interval = computed(() => {
+  const enabled = integrations.value.filter(
+    item =>
+      item.enabled &&
+      (!applied.value.inbox_id ||
+        item.inbox_id === Number(applied.value.inbox_id))
+  );
+  return enabled.length ? Math.min(...enabled.map(item => item.interval)) : 30;
+});
 const checkedAt = computed(() =>
   result.value?.checked_at
     ? new Date(result.value.checked_at).toLocaleString('pt-BR')
@@ -274,8 +276,6 @@ const download = async format => {
       await exportPdf(rows, name, {
         company: metadata.value.company,
         period: `${params.start_date} — ${params.end_date}`,
-        summary: result.value.summary,
-        charts: chartRefs.value.map(chart => chart?.image()).filter(Boolean),
       });
   } catch (failure) {
     if (!exportRequest.signal.aborted)
@@ -657,7 +657,6 @@ onBeforeUnmount(() => {
           <ReportChart
             v-for="chart in charts"
             :key="chart.key"
-            ref="chartRefs"
             :title="labels.CHARTS[chart.key]"
             :data="chart.data"
             :type="chart.type || 'bar'"

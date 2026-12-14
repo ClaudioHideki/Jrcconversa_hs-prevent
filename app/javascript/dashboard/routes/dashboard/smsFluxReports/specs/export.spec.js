@@ -39,7 +39,7 @@ describe('SMS Flux downloads', () => {
   );
 
   it('keeps dates in Brasilia and never labels pending as delivered', () => {
-    expect(reportValues(row)[0]).toContain('01/12/2026');
+    expect(reportValues(row)[0]).toBe('2026-12-01T23:59:59-03:00');
     expect(reportValues(row)[4]).toBe('Sem confirmação de entrega');
   });
 

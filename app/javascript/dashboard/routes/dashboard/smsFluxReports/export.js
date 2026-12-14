@@ -7,12 +7,28 @@ export const STATUS_LABELS = {
   read: 'Leitura registrada no JRC',
 };
 
+export const reportDate = value => {
+  const date = new Date(value);
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+      timeZoneName: 'longOffset',
+    })
+      .formatToParts(date)
+      .map(part => [part.type, part.value])
+  );
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}${parts.timeZoneName.replace('GMT', '').replace('\u2212', '-')}`;
+};
+
 export const reportValues = row => [
-  new Intl.DateTimeFormat('pt-BR', {
-    timeZone: 'America/Sao_Paulo',
-    dateStyle: 'short',
-    timeStyle: 'medium',
-  }).format(new Date(row.date)),
+  reportDate(row.date),
   row.from,
   row.to,
   row.content,
@@ -35,6 +51,91 @@ export const downloadBlob = (name, blob) => {
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+export const summarizeRows = rows => {
+  const sent = rows.filter(row => row.direction === 'outgoing');
+  const failed = sent.filter(row => row.status === 'failed').length;
+  return {
+    sent: sent.length,
+    received: rows.length - sent.length,
+    total: rows.length,
+    failed,
+    pending: sent.filter(row => row.status === 'pending').length,
+    failure_rate: sent.length
+      ? Number(((100 * failed) / sent.length).toFixed(2))
+      : null,
+    unique_contacts: new Set(
+      rows
+        .map(row => (row.direction === 'outgoing' ? row.to : row.from))
+        .filter(Boolean)
+    ).size,
+    average_characters: rows.length
+      ? Number(
+          (
+            rows.reduce((sum, row) => sum + Array.from(row.content).length, 0) /
+            rows.length
+          ).toFixed(1)
+        )
+      : 0,
+  };
+};
+
+const exportedCharts = async rows => {
+  const { Chart, registerables } = await import('chart.js');
+  Chart.register(...registerables);
+  const counts = {
+    daily: {},
+    hourly: {},
+    direction: {},
+    status: {},
+    failures: {},
+  };
+  rows.forEach(row => {
+    const date = reportDate(row.date);
+    const day = date.slice(0, 10);
+    const hour = date.slice(11, 13);
+    [
+      ['daily', day],
+      ['hourly', hour],
+      ['direction', row.direction === 'outgoing' ? 'Enviado' : 'Recebido'],
+      ['status', STATUS_LABELS[row.status] || row.status],
+    ].forEach(([key, label]) => {
+      counts[key][label] = (counts[key][label] || 0) + 1;
+    });
+    counts.failures[day] =
+      (counts.failures[day] || 0) + Number(row.status === 'failed');
+  });
+  return Object.entries(counts).map(([key, grouped]) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 350;
+    const labels = Object.keys(grouped).sort();
+    const title = {
+      daily: 'Volume por dia',
+      hourly: 'Mensagens por hora',
+      direction: 'Enviados e recebidos',
+      status: 'Status registrados',
+      failures: 'Evolução das falhas',
+    }[key];
+    const chart = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: title,
+            data: labels.map(label => grouped[label]),
+            backgroundColor: '#2563eb',
+          },
+        ],
+      },
+      options: { animation: false, responsive: false },
+    });
+    const image = chart.toBase64Image();
+    chart.destroy();
+    return image;
+  });
 };
 
 export async function exportExcel(rows, name) {
@@ -98,18 +199,26 @@ export async function exportExcel(rows, name) {
   );
 }
 
-export async function exportPdf(
-  rows,
-  name,
-  { company, period, summary, charts = [] }
-) {
+export async function exportPdf(rows, name, { company, period }) {
   const [{ default: pdfMake }, { default: fonts }] = await Promise.all([
     import('pdfmake/build/pdfmake'),
     import('pdfmake/build/vfs_fonts'),
   ]);
   pdfMake.addVirtualFileSystem(fonts);
-  const indicators = ['sent', 'received', 'total', 'failed', 'pending']
-    .map(key => `${key}: ${summary[key]}`)
+  const summary = summarizeRows(rows);
+  const charts = await exportedCharts(rows);
+  const metricLabels = {
+    sent: 'Registros enviados',
+    received: 'Recebidos',
+    total: 'Total',
+    failed: 'Falhas',
+    pending: 'Sem confirmação',
+    failure_rate: 'Falhas (%)',
+    unique_contacts: 'Contatos únicos',
+    average_characters: 'Média de caracteres',
+  };
+  const indicators = Object.keys(metricLabels)
+    .map(key => `${metricLabels[key]}: ${summary[key] ?? '—'}`)
     .join(' | ');
   pdfMake
     .createPdf({
@@ -125,6 +234,10 @@ export async function exportPdf(
         { text: `SMS Flux — ${company}`, fontSize: 18, bold: true },
         { text: `${period} · America/Sao_Paulo`, margin: [0, 8] },
         { text: indicators, margin: [0, 8] },
+        {
+          text: 'Fonte: registros do JRC da caixa selecionada, inclusive encaminhamentos técnicos e notas de tipo 0/1. Não é comprovante de cobrança ou de entrega independente da operadora.',
+          margin: [0, 8],
+        },
         ...charts.map(image => ({ image, width: 500, margin: [0, 8] })),
         {
           table: {

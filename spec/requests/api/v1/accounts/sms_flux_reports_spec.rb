@@ -9,6 +9,14 @@ RSpec.describe 'SMS Flux reports', type: :request do
   let(:path) { "/api/v1/accounts/#{account.id}/sms_flux_reports" }
   let(:dates) { { start_date: '2026-12-01', end_date: '2026-12-09' } }
 
+  around do |example|
+    previous = Rails.application.env_config['action_dispatch.show_exceptions']
+    Rails.application.env_config['action_dispatch.show_exceptions'] = false
+    example.run
+  ensure
+    Rails.application.env_config['action_dispatch.show_exceptions'] = previous
+  end
+
   before do
     Rails.cache.clear
     account.update!(custom_attributes: { sms_flux_reports: { channel.inbox.id.to_s => { sender: '5511922031825', interval: 30 } } })

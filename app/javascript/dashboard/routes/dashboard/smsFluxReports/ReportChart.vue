@@ -21,7 +21,6 @@ const draw = () => {
 onMounted(draw);
 watch(() => props.data, draw);
 onBeforeUnmount(() => chart?.destroy());
-defineExpose({ image: () => chart?.toBase64Image() });
 </script>
 
 <template>
