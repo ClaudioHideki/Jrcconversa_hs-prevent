@@ -18,6 +18,12 @@ const route = useRoute();
 const { t, tm } = useI18n();
 const labels = computed(() => tm('SMS_FLUX'));
 const section = computed(() => route.params.section || 'overview');
+const isSuperAdminView = computed(() =>
+  route.path?.startsWith('/super_admin/accounts')
+);
+const reportRouteName = computed(() =>
+  isSuperAdminView.value ? 'super_admin_sms_flux_reports' : 'sms_flux_reports'
+);
 const today = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(
     new Date()
@@ -338,6 +344,13 @@ onBeforeUnmount(() => {
   <main
     class="flex h-full w-full flex-col overflow-y-auto bg-n-background p-6 text-n-slate-12"
   >
+    <a
+      v-if="isSuperAdminView"
+      :href="`/super_admin/accounts/${route.params.accountId}`"
+      class="mb-4 text-sm text-n-blue-11"
+    >
+      {{ $t('SMS_FLUX.BACK') }}
+    </a>
     <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-xl font-semibold">
@@ -365,7 +378,7 @@ onBeforeUnmount(() => {
       <RouterLink
         v-for="tab in ['overview', 'history', 'reports', 'settings']"
         :key="tab"
-        :to="{ name: 'sms_flux_reports', params: { section: tab } }"
+        :to="{ name: reportRouteName, params: { section: tab } }"
         class="rounded-lg px-4 py-2 text-sm"
         :class="section === tab ? 'bg-n-brand text-white' : 'bg-n-solid-1'"
       >

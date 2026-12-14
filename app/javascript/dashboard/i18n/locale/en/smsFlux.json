@@ -84,6 +84,7 @@
     "INBOX_OPTION": "{name} (Inbox {id})",
     "PAGINATION": "{page} / {pages} · {total} records",
     "SCOPE_NOTICE": "JRC records, including technical routing copies and incoming/outgoing notes, as requested in the manual. Not billing evidence or independent operator delivery confirmation.",
-    "MISSING_SENDER": "An inbox has no confirmed sender number. A Super Admin must configure it; the report leaves this value blank until then."
+    "MISSING_SENDER": "An inbox has no confirmed sender number. A Super Admin must configure it; the report leaves this value blank until then.",
+    "BACK": "Back to Super Admin account"
   }
 }

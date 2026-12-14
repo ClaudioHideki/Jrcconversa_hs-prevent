@@ -25,6 +25,7 @@ as well as a link to its edit page.
     </h1>
 
     <div class="flex gap-2">
+      <%= link_to('SMS Flux', "/super_admin/accounts/#{page.resource.id}/sms-flux/settings", class: 'button') %>
       <%= link_to('Configurações da conta',
                   "/super_admin/accounts/#{page.resource.id}/settings/general",
                   class: 'button') %>

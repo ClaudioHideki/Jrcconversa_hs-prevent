@@ -142,4 +142,21 @@ RSpec.describe 'SMS Flux reports', type: :request do
     }
     expect(response).to have_http_status(:unprocessable_entity)
   end
+
+  it 'provides a separate authenticated Super Admin configuration endpoint without requiring account membership' do
+    root = create(:user, type: 'SuperAdmin', account: create(:account), role: :administrator)
+    sign_in(root, scope: :super_admin)
+    expect(account.account_users.where(user_id: root.id)).to be_empty
+    patch "/super_admin/api/accounts/#{account.id}/sms_flux_reports", params: {
+      inbox_id: channel.inbox.id, integration: { name: 'Global admin configuration', sender: '5511000000000', interval: 30, enabled: true }
+    }
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch('can_configure')).to be true
+    expect(account.reload.custom_attributes.dig('sms_flux_reports', channel.inbox.id.to_s, 'sender')).to eq('5511000000000')
+  end
+
+  it 'does not accept an ordinary account administrator token on the Super Admin endpoint' do
+    get "/super_admin/api/accounts/#{account.id}/sms_flux_reports", headers: admin.create_new_auth_token
+    expect(response).to have_http_status(:unauthorized)
+  end
 end

@@ -1,5 +1,8 @@
 import settings from './settings/settings.routes';
-import { routes as smsFluxRoutes } from './smsFluxReports/routes';
+import {
+  routes as smsFluxRoutes,
+  superAdminRoutes as superAdminSmsFluxRoutes,
+} from './smsFluxReports/routes';
 import conversation from './conversation/conversation.routes';
 import { routes as searchRoutes } from '../../modules/search/search.routes';
 import { routes as callRoutes } from './calls/routes';
@@ -21,6 +24,7 @@ import OnboardingInboxSetup from './onboarding/InboxSetup.vue';
 
 export default {
   routes: [
+    ...superAdminSmsFluxRoutes,
     {
       path: frontendURL('accounts/:accountId'),
       component: AppContainer,

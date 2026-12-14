@@ -84,6 +84,7 @@
     },
     "TOTAL": "Total de mensagens",
     "INBOX_OPTION": "{name} (Caixa {id})",
-    "PAGINATION": "{page} / {pages} · {total} registros"
+    "PAGINATION": "{page} / {pages} · {total} registros",
+    "BACK": "Voltar à conta no Super Admin"
   }
 }

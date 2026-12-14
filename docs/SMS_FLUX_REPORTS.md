@@ -39,7 +39,7 @@ Base: `/api/v1/accounts/:account_id/sms_flux_reports`.
 | Método/caminho | Uso |
 |---|---|
 | GET base | Empresa, integrações/caixas autorizadas, capacidade de configuração, URL da API e conexão atual |
-| PATCH base | Configuração de uma caixa Flux; somente Super Admin membro da conta |
+| PATCH base | Configuração de uma caixa Flux; somente Super Admin |
 | GET base/messages | Página, total, indicadores, séries por hora/dia e status |
 | GET base/export | Próximo lote autorizado para exportação, `snapshot_id`, `next_id` e `complete` |
 
@@ -51,7 +51,7 @@ Usa a sessão autenticada existente. Para consumidores externos, o mecanismo `ap
 
 Administradores podem consultar/exportar caixas Flux de sua própria conta. Agentes precisam de duas condições simultâneas: associação à caixa e ID explicitamente autorizado pelo Super Admin nas configurações. Bots não podem usar este módulo. A API reaplica a autorização em cada página/lote; ocultar o menu não é a proteção de segurança.
 
-Um Super Admin autenticado e membro da conta configura cada caixa existente: nome da integração, remetente confirmado, intervalo, ativação e IDs de usuários autorizados. Conta/empresa e Inbox ID são derivados dos registros reais, sem IDs hardcoded. Há suporte a múltiplas caixas Flux por conta. Não são criadas caixas nem alterados canais de envio.
+No Super Admin, abrir a empresa e clicar em SMS Flux. A rota dedicada usa a sessão Super Admin e não exige associação artificial do administrador global à empresa. Um Super Admin autenticado configura cada caixa existente: nome da integração, remetente confirmado, intervalo, ativação e usuários autorizados selecionados pelo nome. Conta/empresa e Inbox ID são derivados dos registros reais, sem IDs hardcoded. A API administrativa fica em /super_admin/api/accounts/:account_id/sms_flux_reports e reaproveita as mesmas consultas e validações, protegida exclusivamente pela sessão Super Admin; o token de um administrador comum não libera essa rota. Há suporte a múltiplas caixas Flux por conta. Não são criadas caixas nem alterados canais de envio.
 
 No modo nativo, URL e comunicação correspondem à própria API. Não existem campos de URL remota/token porque o cliente escolheu usar o próprio JRC. O botão de atualização verifica a API e mostra online/offline e horário da última resposta. As credenciais Flux de envio existentes, sua criptografia e callbacks permanecem intactos.
 

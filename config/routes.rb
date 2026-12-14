@@ -734,6 +734,7 @@ Rails.application.routes.draw do
         get :impersonate, to: 'account_impersonations#show'
         get 'settings/inboxes', to: 'account_inboxes#index'
         get 'settings/inboxes/*path', to: 'account_inboxes#index'
+        get 'sms-flux(/:section)', to: 'account_inboxes#index'
         get 'settings', to: 'account_settings#show', defaults: { section: 'general' }
         get 'settings/:section', to: 'account_settings#show'
         post 'settings/:section/:resource', to: 'account_settings#create'
@@ -743,6 +744,10 @@ Rails.application.routes.draw do
 
       namespace :api, defaults: { format: 'json' } do
         resources :accounts, only: [] do
+          resource :sms_flux_reports, only: [:show, :update], controller: :sms_flux_reports do
+            get :messages
+            get :export
+          end
           resources :assignment_policies do
             resources :inboxes, only: [:index], module: :assignment_policies
           end

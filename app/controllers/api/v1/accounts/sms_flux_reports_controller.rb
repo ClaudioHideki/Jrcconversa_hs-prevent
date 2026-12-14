@@ -6,7 +6,7 @@ class Api::V1::Accounts::SmsFluxReportsController < Api::V1::Accounts::BaseContr
     render json: { account_id: Current.account.id, company: Current.account.name, can_configure: super_admin?,
                    integrations: accessible_inboxes.map { |inbox| integration(inbox) },
                    users: configuration_users,
-                   api_url: "#{request.base_url}/api/v1/accounts/#{Current.account.id}/sms_flux_reports",
+                   api_url: "#{request.base_url}#{request.path}",
                    connection: 'online', checked_at: Time.current.iso8601 }
   end
 
