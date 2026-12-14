@@ -31,7 +31,8 @@ let revision = 0;
 
 const load = async () => {
   request?.abort();
-  const current = ++revision;
+  revision += 1;
+  const current = revision;
   const controller = new AbortController();
   request = controller;
   metadata.value = null;
@@ -78,6 +79,8 @@ const download = async () => {
     let cursor = { after_id: 0 };
     let complete = false;
     while (!complete) {
+      // A batch requires the cursor returned by the previous response.
+      // eslint-disable-next-line no-await-in-loop
       const { data } = await API.exportPage(
         { ...filters, ...cursor },
         controller.signal
