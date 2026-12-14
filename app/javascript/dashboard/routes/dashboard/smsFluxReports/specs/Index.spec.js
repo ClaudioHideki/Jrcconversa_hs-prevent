@@ -53,7 +53,7 @@ it('shows only the simple Excel form without dashboards or settings', async () =
   expect(wrapper.find('canvas').exists()).toBe(false);
 });
 
-it('downloads all batches in chronological order with the chosen sender and unchanged filters', async () => {
+it('downloads all batches in chronological order with source phones and unchanged filters', async () => {
   API.exportPage
     .mockResolvedValueOnce({
       data: {
@@ -87,7 +87,6 @@ it('downloads all batches in chronological order with the chosen sender and unch
     });
   wrapper = mountReport();
   await flushPromises();
-  await wrapper.find('input[inputmode="numeric"]').setValue('5511000000000');
   await wrapper.find('form').trigger('submit');
   await flushPromises();
   expect(API.exportPage).toHaveBeenCalledTimes(2);
@@ -96,8 +95,12 @@ it('downloads all batches in chronological order with the chosen sender and unch
   );
   const rows = exportExcel.mock.calls[0][0];
   expect(rows.map(row => row.id)).toEqual([3, 2]);
-  expect(rows[0].to).toBe('5511000000000');
-  expect(rows[1].from).toBe('5511000000000');
+  expect(rows[0]).toEqual(
+    expect.objectContaining({ from: '5511888888888', to: '' })
+  );
+  expect(rows[1]).toEqual(
+    expect.objectContaining({ from: '', to: '5511999999999' })
+  );
   expect(wrapper.text()).toContain('1 outgoing and 1 incoming');
 });
 

@@ -10,8 +10,9 @@ Base exclusiva: commit `a26a9ffad2f84a14dcd3169fc68e7f6e7c5a2842`, código da im
 
 1. Entrar como administrador da conta do cliente e abrir **Relatório SMS Flux** no menu.
 2. Selecionar as datas inicial e final, inclusivas, pelo horário de Brasília. A caixa SMS_2 é selecionada automaticamente quando existente. Se a conta possui várias caixas Flux, escolher a desejada.
-3. Opcionalmente informar o número remetente confirmado no manual para preencher De nos enviados e Para nos recebidos. O canal Flux não mantém esse número em phone_number; o módulo não o inventa. Campo vazio produz células vazias. Esse dado serve apenas ao arquivo e não altera o envio.
-4. Clicar **Baixar Excel**.
+3. Clicar **Baixar Excel**.
+
+O campo de remetente foi retirado a pedido do cliente. Os telefones dos contatos continuam vindo da origem. Como o canal Flux não mantém o número fixo em phone_number, a coluna De dos enviados e Para dos recebidos ficam vazias, sem número inventado.
 
 O arquivo contém abas **Enviado** e **Recebido**, com Data de Envio, De, Para, Mensagem (com espaço final, como no modelo) e Status. Datas ISO com offset America/Sao_Paulo, telefones como texto, Segoe UI 11, cabeçalho em negrito, larguras 30/21/21/85/39, filtros e primeira linha congelada.
 

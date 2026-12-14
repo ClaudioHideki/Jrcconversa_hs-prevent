@@ -5,8 +5,6 @@
     "START": "Data inicial",
     "END": "Data final",
     "INBOX": "Caixa de entrada",
-    "SENDER": "Número remetente do relatório (opcional)",
-    "SENDER_HINT": "Preenche De nos enviados e Para nos recebidos. Use o número confirmado no manual. Se não informar, ficará em branco. Não altera o envio de SMS.",
     "DOWNLOAD": "Baixar Excel",
     "LOADING": "Carregando…",
     "PROGRESS": "Preparando Excel: {count} registros",

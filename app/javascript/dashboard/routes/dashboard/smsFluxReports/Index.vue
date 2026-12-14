@@ -16,7 +16,6 @@ const form = reactive({
   start_date: today(),
   end_date: today(),
   inbox_id: '',
-  sender: '',
 });
 const metadata = ref(null);
 const loading = ref(false);
@@ -37,7 +36,6 @@ const load = async () => {
   request = controller;
   metadata.value = null;
   form.inbox_id = '';
-  form.sender = '';
   error.value = '';
   success.value = '';
   loading.value = true;
@@ -68,7 +66,6 @@ const download = async () => {
     start_date: form.start_date,
     end_date: form.end_date,
   };
-  const sender = form.sender.trim();
   exporting.value = true;
   progress.value = 0;
   error.value = '';
@@ -91,8 +88,8 @@ const download = async () => {
         ids.add(row.id);
         rows.push({
           ...row,
-          from: row.direction === 'incoming' ? row.phone : sender,
-          to: row.direction === 'incoming' ? sender : row.phone,
+          from: row.direction === 'incoming' ? row.phone : '',
+          to: row.direction === 'incoming' ? '' : row.phone,
         });
       });
       progress.value = rows.length;
@@ -194,19 +191,6 @@ onBeforeUnmount(() => {
               />
             </label>
           </div>
-          <label>
-            {{ $t('SMS_FLUX.SENDER') }}
-            <input
-              v-model="form.sender"
-              inputmode="numeric"
-              pattern="[0-9]{10,15}"
-              maxlength="15"
-              :class="classInput"
-            />
-          </label>
-          <p class="text-xs text-n-slate-11">
-            {{ $t('SMS_FLUX.SENDER_HINT') }}
-          </p>
           <Button
             type="submit"
             :label="$t('SMS_FLUX.DOWNLOAD')"
