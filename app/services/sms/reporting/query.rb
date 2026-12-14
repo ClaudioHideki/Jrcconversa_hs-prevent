@@ -19,7 +19,7 @@ class Sms::Reporting::Query
 
     records = @scope.includes(conversation: :contact).where('messages.id > ? AND messages.id <= ?', after, snapshot)
                     .order(id: :asc).limit(500).to_a
-    { rows: records.map { |message| serialize(message) }, snapshot_id: snapshot,
+    { rows: serialize(records), snapshot_id: snapshot,
       next_id: records.last&.id, complete: records.length < 500 }
   end
 
@@ -37,12 +37,14 @@ class Sms::Reporting::Query
     raise ArgumentError, 'Start and end dates are required'
   end
 
-  def serialize(message)
-    contact = message.conversation.contact
-    phone = contact&.account_id == message.account_id ? contact.phone_number.to_s.gsub(/\D/, '') : ''
-    { id: message.id, date: message.created_at.in_time_zone(ZONE).iso8601,
-      phone: phone, content: message.content.to_s,
-      direction: message.incoming? ? 'incoming' : 'outgoing',
-      status: message.incoming? ? 'received' : STATUSES.fetch(message.status_before_type_cast) }
+  def serialize(records)
+    records.map do |message|
+      contact = message.conversation.contact
+      phone = contact&.account_id == message.account_id ? contact.phone_number.to_s.gsub(/\D/, '') : ''
+      { id: message.id, date: message.created_at.in_time_zone(ZONE).iso8601,
+        phone: phone, content: message.content.to_s,
+        direction: message.incoming? ? 'incoming' : 'outgoing',
+        status: message.incoming? ? 'received' : STATUSES.fetch(message.status_before_type_cast) }
+    end
   end
 end

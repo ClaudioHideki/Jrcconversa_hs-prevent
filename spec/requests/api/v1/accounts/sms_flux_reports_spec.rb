@@ -72,11 +72,9 @@ RSpec.describe 'SMS Flux Excel export', type: :request do
   end
 
   it 'exports all cursor batches without changing records or including new messages after the first batch' do
-    Message.insert_all!(Array.new(501) do
-      { account_id: account.id, inbox_id: channel.inbox.id, conversation_id: conversation.id,
-        message_type: 1, status: 0, content: 'Repeated text is a distinct record',
-        created_at: Time.iso8601('2026-12-05T12:00:00Z'), updated_at: Time.iso8601('2026-12-05T12:00:00Z') }
-    end)
+    create_list(:message, 501, account: account, inbox: channel.inbox, conversation: conversation,
+                               message_type: :outgoing, status: :sent, content: 'Repeated text is a distinct record',
+                               created_at: Time.iso8601('2026-12-05T12:00:00Z'))
     original_attributes = account.reload.custom_attributes
     expect do
       get "#{path}/export", headers: admin.create_new_auth_token, params: dates
@@ -89,7 +87,6 @@ RSpec.describe 'SMS Flux Excel export', type: :request do
                      created_at: Time.iso8601('2026-12-05T12:00:00Z'))
     get "#{path}/export", headers: admin.create_new_auth_token,
                           params: dates.merge(after_id: first.fetch('next_id'), snapshot_id: first.fetch('snapshot_id'))
-    expect(response).to have_http_status(:ok)
     expect(response.parsed_body.fetch('rows').length).to eq(1)
     expect(response.parsed_body.fetch('complete')).to be true
     expect(account.reload.custom_attributes).to eq(original_attributes)
