@@ -142,3 +142,37 @@ it('does not resurrect metadata from a previous account after navigation', async
   expect(wrapper.text()).toContain('New account');
   expect(wrapper.text()).not.toContain('Old account');
 });
+
+it('lets the Super Admin choose permitted users by name and submits their IDs', async () => {
+  route.params.section = 'settings';
+  const data = {
+    account_id: 2,
+    company: 'Synthetic test',
+    can_configure: true,
+    integrations: [
+      {
+        inbox_id: 11,
+        name: 'Native SMS',
+        sender: '5511000000000',
+        interval: 30,
+        enabled: true,
+        user_ids: [],
+      },
+    ],
+    users: [{ id: 7, name: 'Synthetic Agent' }],
+  };
+  API.metadata.mockResolvedValue({ data });
+  API.save.mockResolvedValue({ data });
+  wrapper = mountReport();
+  await flushPromises();
+  await wrapper.find('select').setValue('11');
+  await wrapper.find('input[type="checkbox"]').setValue(true);
+  await wrapper.find('form').trigger('submit');
+  await flushPromises();
+  expect(API.save).toHaveBeenCalledWith(
+    expect.objectContaining({
+      inbox_id: 11,
+      integration: expect.objectContaining({ user_ids: [7] }),
+    })
+  );
+});

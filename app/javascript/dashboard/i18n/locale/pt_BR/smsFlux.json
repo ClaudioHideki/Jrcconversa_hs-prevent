@@ -19,7 +19,7 @@
     "NAME": "Nome da integração",
     "SENDER": "Número remetente confirmado na Flux (somente dígitos)",
     "INTERVAL": "Intervalo de atualização (segundos)",
-    "USERS": "IDs dos usuários autorizados, separados por vírgula (também precisam pertencer à caixa)",
+    "USERS": "Usuários autorizados (também precisam pertencer à caixa)",
     "ENABLED": "Ativada",
     "SAVE": "Salvar configuração",
     "PERIOD": "Período",

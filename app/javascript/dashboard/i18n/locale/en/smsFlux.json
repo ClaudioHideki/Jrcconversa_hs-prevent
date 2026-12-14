@@ -19,7 +19,7 @@
     "NAME": "Integration name",
     "SENDER": "Sender number (digits only, confirmed with Flux)",
     "INTERVAL": "Refresh interval (seconds)",
-    "USERS": "Explicitly authorized user IDs (comma separated; inbox membership also required)",
+    "USERS": "Authorized users (inbox membership is also required)",
     "ENABLED": "Enabled",
     "SAVE": "Save settings",
     "PERIOD": "Period",

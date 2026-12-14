@@ -92,7 +92,7 @@ RSpec.describe 'SMS Flux reports', type: :request do
 
   it 'exports beyond the displayed page without changing stored messages' do
     create_list(:message, 52, account: account, inbox: channel.inbox, conversation: conversation, message_type: :outgoing,
-                             content: 'export', created_at: Time.iso8601('2026-12-05T12:00:00Z'))
+                              content: 'export', created_at: Time.iso8601('2026-12-05T12:00:00Z'))
     get "#{path}/messages", headers: admin.create_new_auth_token, params: dates
     expect(response.parsed_body.fetch('rows').size).to eq(50)
     expect do
@@ -117,7 +117,7 @@ RSpec.describe 'SMS Flux reports', type: :request do
     create(:message, account: account, inbox: channel.inbox, conversation: conversation, message_type: :outgoing, private: true,
                      created_at: Time.iso8601('2026-12-05T12:00:00Z'))
     create(:message, account: account, inbox: channel.inbox, conversation: conversation, message_type: :outgoing,
-                     source_id: 'sms-scheduled-99999', content_attributes: { sms_scheduled_route: { message_id: 99999 } },
+                     source_id: 'sms-scheduled-99999', content_attributes: { sms_scheduled_route: { message_id: 99_999 } },
                      created_at: Time.iso8601('2026-12-05T12:00:00Z'))
     get "#{path}/messages", headers: admin.create_new_auth_token, params: dates
     expect(response.parsed_body.fetch('total')).to eq(2)

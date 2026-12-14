@@ -51,7 +51,7 @@ const settings = reactive({
   sender: '',
   interval: 30,
   enabled: true,
-  users: '',
+  user_ids: [],
 });
 let timer;
 let request;
@@ -294,8 +294,7 @@ const selectIntegration = () => {
   const value = integrations.value.find(
     item => item.inbox_id === Number(settings.inbox_id)
   );
-  if (value)
-    Object.assign(settings, value, { users: value.user_ids.join(',') });
+  if (value) Object.assign(settings, value, { user_ids: [...value.user_ids] });
 };
 const save = async () => {
   loading.value = true;
@@ -305,10 +304,7 @@ const save = async () => {
         inbox_id: settings.inbox_id,
         integration: {
           ...settings,
-          user_ids: settings.users
-            .split(',')
-            .map(value => value.trim())
-            .filter(Boolean),
+          user_ids: settings.user_ids,
         },
       })
     ).data;
@@ -461,14 +457,25 @@ onBeforeUnmount(() => {
             required
           />
         </label>
-        <label>
-          {{ $t('SMS_FLUX.USERS') }}
-          <input
-            v-model="settings.users"
-            :class="classInput"
-            class="mt-1 w-full"
-          />
-        </label>
+        <fieldset>
+          <legend class="mb-2">{{ $t('SMS_FLUX.USERS') }}</legend>
+          <div
+            class="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-n-weak p-3"
+          >
+            <label
+              v-for="user in metadata.users"
+              :key="user.id"
+              class="flex items-center gap-2"
+            >
+              <input
+                v-model="settings.user_ids"
+                type="checkbox"
+                :value="user.id"
+              />
+              {{ user.name }}
+            </label>
+          </div>
+        </fieldset>
         <label>
           <input v-model="settings.enabled" type="checkbox" />
           {{ $t('SMS_FLUX.ENABLED') }}
