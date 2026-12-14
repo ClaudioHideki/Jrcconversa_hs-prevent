@@ -35,15 +35,6 @@ export const reportValues = row => [
   STATUS_LABELS[row.status] || row.status,
 ];
 
-// CSV text has no cell types. Prefix formula-capable values before quoting.
-export const safeCsv = value => {
-  const text = String(value ?? '');
-  const significant = Array.from(text).find(
-    character => character.trim() && character.charCodeAt(0) >= 32
-  );
-  return `"${('=+-@'.includes(significant || '\uffff') ? `'${text}` : text).replace(/"/g, '""')}"`;
-};
-
 export const downloadBlob = (name, blob) => {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -53,92 +44,7 @@ export const downloadBlob = (name, blob) => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-export const summarizeRows = rows => {
-  const sent = rows.filter(row => row.direction === 'outgoing');
-  const failed = sent.filter(row => row.status === 'failed').length;
-  return {
-    sent: sent.length,
-    received: rows.length - sent.length,
-    total: rows.length,
-    failed,
-    pending: sent.filter(row => row.status === 'pending').length,
-    failure_rate: sent.length
-      ? Number(((100 * failed) / sent.length).toFixed(2))
-      : null,
-    unique_contacts: new Set(
-      rows
-        .map(row => (row.direction === 'outgoing' ? row.to : row.from))
-        .filter(Boolean)
-    ).size,
-    average_characters: rows.length
-      ? Number(
-          (
-            rows.reduce((sum, row) => sum + Array.from(row.content).length, 0) /
-            rows.length
-          ).toFixed(1)
-        )
-      : 0,
-  };
-};
-
-const exportedCharts = async rows => {
-  const { Chart, registerables } = await import('chart.js');
-  Chart.register(...registerables);
-  const counts = {
-    daily: {},
-    hourly: {},
-    direction: {},
-    status: {},
-    failures: {},
-  };
-  rows.forEach(row => {
-    const date = reportDate(row.date);
-    const day = date.slice(0, 10);
-    const hour = date.slice(11, 13);
-    [
-      ['daily', day],
-      ['hourly', hour],
-      ['direction', row.direction === 'outgoing' ? 'Enviado' : 'Recebido'],
-      ['status', STATUS_LABELS[row.status] || row.status],
-    ].forEach(([key, label]) => {
-      counts[key][label] = (counts[key][label] || 0) + 1;
-    });
-    counts.failures[day] =
-      (counts.failures[day] || 0) + Number(row.status === 'failed');
-  });
-  return Object.entries(counts).map(([key, grouped]) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1200;
-    canvas.height = 350;
-    const labels = Object.keys(grouped).sort();
-    const title = {
-      daily: 'Volume por dia',
-      hourly: 'Mensagens por hora',
-      direction: 'Enviados e recebidos',
-      status: 'Status registrados',
-      failures: 'Evolução das falhas',
-    }[key];
-    const chart = new Chart(canvas, {
-      type: 'bar',
-      data: {
-        labels,
-        datasets: [
-          {
-            label: title,
-            data: labels.map(label => grouped[label]),
-            backgroundColor: '#2563eb',
-          },
-        ],
-      },
-      options: { animation: false, responsive: false },
-    });
-    const image = chart.toBase64Image();
-    chart.destroy();
-    return image;
-  });
-};
-
-export async function exportExcel(rows, name) {
+export async function exportExcel(rows, name, signal) {
   const { default: ExcelJS } = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
   ['outgoing', 'incoming'].forEach(direction => {
@@ -156,7 +62,7 @@ export async function exportExcel(rows, name) {
         // Assign primitive strings, never formula objects. Escape OOXML literal escapes.
         if (row.content.length > 32767)
           throw new Error(
-            'A mensagem excede o limite de uma célula Excel. Exporte em CSV ou PDF.'
+            'A mensagem excede o limite de uma célula Excel. O Excel não foi gerado.'
           );
         const added = sheet.addRow(
           reportValues(row).map(value =>
@@ -191,85 +97,12 @@ export async function exportExcel(rows, name) {
     sheet.autoFilter = `A1:E${sheet.rowCount}`;
     sheet.getRow(1).height = 17.25;
   });
+  const buffer = await workbook.xlsx.writeBuffer();
+  if (signal?.aborted) return;
   downloadBlob(
     `${name}.xlsx`,
-    new Blob([await workbook.xlsx.writeBuffer()], {
+    new Blob([buffer], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     })
   );
 }
-
-export async function exportPdf(rows, name, { company, period }) {
-  const [{ default: pdfMake }, { default: fonts }] = await Promise.all([
-    import('pdfmake/build/pdfmake'),
-    import('pdfmake/build/vfs_fonts'),
-  ]);
-  pdfMake.addVirtualFileSystem(fonts);
-  const summary = summarizeRows(rows);
-  const charts = await exportedCharts(rows);
-  const metricLabels = {
-    sent: 'Registros enviados',
-    received: 'Recebidos',
-    total: 'Total',
-    failed: 'Falhas',
-    pending: 'Sem confirmação',
-    failure_rate: 'Falhas (%)',
-    unique_contacts: 'Contatos únicos',
-    average_characters: 'Média de caracteres',
-  };
-  const indicators = Object.keys(metricLabels)
-    .map(key => `${metricLabels[key]}: ${summary[key] ?? '—'}`)
-    .join(' | ');
-  pdfMake
-    .createPdf({
-      pageSize: 'A4',
-      pageOrientation: 'landscape',
-      pageMargins: [30, 30, 30, 30],
-      defaultStyle: { font: 'Roboto', fontSize: 9 },
-      footer: (page, pages) => ({
-        text: `${page} / ${pages}`,
-        alignment: 'center',
-      }),
-      content: [
-        { text: `SMS Flux — ${company}`, fontSize: 18, bold: true },
-        { text: `${period} · America/Sao_Paulo`, margin: [0, 8] },
-        { text: indicators, margin: [0, 8] },
-        {
-          text: 'Fonte: registros do JRC da caixa selecionada, inclusive encaminhamentos técnicos e notas de tipo 0/1. Não é comprovante de cobrança ou de entrega independente da operadora.',
-          margin: [0, 8],
-        },
-        ...charts.map(image => ({ image, width: 500, margin: [0, 8] })),
-        {
-          table: {
-            headerRows: 1,
-            widths: [125, 80, 80, '*', 110],
-            dontBreakRows: rows.every(
-              row =>
-                row.content.length <= 2000 &&
-                (row.content.match(/\n/g) || []).length < 30
-            ),
-            body: [
-              HEADERS.map(text => ({ text, bold: true })),
-              ...rows.map(reportValues),
-            ],
-          },
-          layout: 'lightHorizontalLines',
-        },
-      ],
-    })
-    .download(`${name}.pdf`);
-}
-
-export const exportCsv = (rows, name) =>
-  downloadBlob(
-    `${name}.csv`,
-    new Blob(
-      [
-        '\uFEFF',
-        [HEADERS, ...rows.map(reportValues)]
-          .map(row => row.map(safeCsv).join(';'))
-          .join('\r\n'),
-      ],
-      { type: 'text/csv;charset=utf-8' }
-    )
-  );

@@ -10,16 +10,8 @@ class SmsFluxReportsAPI extends ApiClient {
     return axios.get(this.url, { signal });
   }
 
-  messages(params, signal) {
-    return axios.get(`${this.url}/messages`, { params, signal });
-  }
-
   exportPage(params, signal) {
     return axios.get(`${this.url}/export`, { params, signal });
-  }
-
-  save(data) {
-    return axios.patch(this.url, data);
   }
 }
 

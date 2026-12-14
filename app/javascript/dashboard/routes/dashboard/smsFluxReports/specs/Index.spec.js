@@ -4,124 +4,133 @@ import Index from '../Index.vue';
 import API from 'dashboard/api/smsFluxReports';
 import { exportExcel } from '../export';
 
-const route = reactive({ params: { accountId: '2', section: 'reports' } });
+const route = reactive({ params: { accountId: '2' } });
 vi.mock('vue-router', () => ({ useRoute: () => route }));
 vi.mock('dashboard/api/smsFluxReports', () => ({
-  default: {
-    metadata: vi.fn(),
-    messages: vi.fn(),
-    exportPage: vi.fn(),
-    save: vi.fn(),
-  },
+  default: { metadata: vi.fn(), exportPage: vi.fn() },
 }));
 vi.mock('../export', async importOriginal => ({
   ...(await importOriginal()),
   exportExcel: vi.fn(),
 }));
-const summary = {
-  sent: 2,
-  received: 0,
-  total: 2,
-  failed: 0,
-  pending: 2,
-  daily: [],
-  hourly: [],
-  failures: [],
-  statuses: [],
-};
 let wrapper;
-
 beforeEach(() => {
   vi.clearAllMocks();
   config.global.plugins[0].global.locale.value = 'en';
   route.params.accountId = '2';
-  route.params.section = 'reports';
   API.metadata.mockResolvedValue({
     data: {
       account_id: 2,
-      company: 'Synthetic test',
-      can_configure: false,
-      integrations: [],
-    },
-  });
-  API.messages.mockResolvedValue({
-    data: {
-      rows: [],
-      page: 1,
-      total: 2,
-      summary,
-      checked_at: '2026-12-14T12:00:00Z',
+      company: 'Synthetic account',
+      inboxes: [{ id: 11, name: 'SMS_2' }],
     },
   });
 });
 afterEach(() => {
   wrapper?.unmount();
-  config.global.plugins[0].global.locale.value = 'en';
 });
 const mountReport = () =>
   mount(Index, {
     global: {
       stubs: {
-        RouterLink: { template: '<a><slot /></a>' },
-        ReportChart: true,
         Button: {
-          props: ['label', 'disabled'],
-          template: '<button :disabled="disabled">{{ label }}</button>',
+          props: ['label', 'disabled', 'type'],
+          template:
+            '<button :type="type" :disabled="disabled">{{ label }}</button>',
         },
       },
     },
   });
 
-it('loads authorized metrics and displays offline errors without stale zero indicators', async () => {
+it('shows only the simple Excel form without dashboards or settings', async () => {
   wrapper = mountReport();
   await flushPromises();
-  expect(wrapper.text()).toContain('Synthetic test');
-  expect(wrapper.text()).toContain('Online');
-  API.messages.mockRejectedValueOnce({
-    response: { data: { error: 'Disconnected' } },
-  });
-  await wrapper
-    .findAll('button')
-    .find(button => button.text() === 'Refresh now')
-    .trigger('click');
-  await flushPromises();
-  expect(wrapper.text()).toContain('Offline');
-  expect(wrapper.get('[role="alert"]').text()).toBe('Disconnected');
+  expect(wrapper.text()).toContain('Synthetic account');
+  expect(wrapper.text()).toContain('SMS_2');
+  expect(wrapper.findAll('button').map(button => button.text())).toEqual([
+    'Download Excel',
+  ]);
+  expect(wrapper.find('canvas').exists()).toBe(false);
 });
 
-it('downloads every export batch, preserving filters, snapshot and chronological order', async () => {
+it('downloads all batches in chronological order with the chosen sender and unchanged filters', async () => {
   API.exportPage
     .mockResolvedValueOnce({
       data: {
-        rows: [{ id: 2, date: '2026-12-02' }],
-        next_id: 2,
-        snapshot_id: 9,
+        rows: [
+          {
+            id: 2,
+            date: '2026-12-02',
+            direction: 'outgoing',
+            phone: '5511999999999',
+          },
+        ],
         complete: false,
+        snapshot_id: 9,
+        next_id: 2,
       },
     })
     .mockResolvedValueOnce({
       data: {
-        rows: [{ id: 3, date: '2026-12-01' }],
-        next_id: 3,
-        snapshot_id: 9,
+        rows: [
+          {
+            id: 3,
+            date: '2026-12-01',
+            direction: 'incoming',
+            phone: '5511888888888',
+          },
+        ],
         complete: true,
+        snapshot_id: 9,
+        next_id: 3,
       },
     });
   wrapper = mountReport();
   await flushPromises();
-  await wrapper
-    .findAll('button')
-    .find(button => button.text() === 'XLSX')
-    .trigger('click');
+  await wrapper.find('input[inputmode="numeric"]').setValue('5511000000000');
+  await wrapper.find('form').trigger('submit');
   await flushPromises();
   expect(API.exportPage).toHaveBeenCalledTimes(2);
   expect(API.exportPage.mock.calls[1][0]).toEqual(
-    expect.objectContaining({ snapshot_id: 9, after_id: 2 })
+    expect.objectContaining({ inbox_id: 11, snapshot_id: 9, after_id: 2 })
   );
-  expect(exportExcel.mock.calls[0][0].map(row => row.id)).toEqual([3, 2]);
+  const rows = exportExcel.mock.calls[0][0];
+  expect(rows.map(row => row.id)).toEqual([3, 2]);
+  expect(rows[0].to).toBe('5511000000000');
+  expect(rows[1].from).toBe('5511000000000');
+  expect(wrapper.text()).toContain('1 outgoing and 1 incoming');
 });
 
-it('does not resurrect metadata from a previous account after navigation', async () => {
+it('does not generate a partial workbook when a later batch fails', async () => {
+  API.exportPage
+    .mockResolvedValueOnce({
+      data: {
+        rows: [{ id: 1, date: '2026-12-01', direction: 'outgoing' }],
+        complete: false,
+        snapshot_id: 2,
+        next_id: 1,
+      },
+    })
+    .mockRejectedValueOnce(new Error('Disconnected'));
+  wrapper = mountReport();
+  await flushPromises();
+  await wrapper.find('form').trigger('submit');
+  await flushPromises();
+  expect(exportExcel).not.toHaveBeenCalled();
+  expect(wrapper.get('[role="alert"]').text()).toContain('Disconnected');
+});
+
+it('does not retain account data or export permission when the next account request fails', async () => {
+  wrapper = mountReport();
+  await flushPromises();
+  API.metadata.mockRejectedValueOnce(new Error('Forbidden'));
+  route.params.accountId = '3';
+  await flushPromises();
+  expect(wrapper.text()).not.toContain('Synthetic account');
+  expect(wrapper.find('form').exists()).toBe(false);
+});
+
+it('ignores metadata returned for an account after the user switched accounts', async () => {
   let finishOld;
   API.metadata.mockImplementationOnce(
     () =>
@@ -132,47 +141,11 @@ it('does not resurrect metadata from a previous account after navigation', async
   wrapper = mountReport();
   route.params.accountId = '3';
   API.metadata.mockResolvedValueOnce({
-    data: { account_id: 3, company: 'New account', integrations: [] },
+    data: { account_id: 3, company: 'New account', inboxes: [] },
   });
   await flushPromises();
-  finishOld({
-    data: { account_id: 2, company: 'Old account', integrations: [] },
-  });
+  finishOld({ data: { account_id: 2, company: 'Old account', inboxes: [] } });
   await flushPromises();
   expect(wrapper.text()).toContain('New account');
   expect(wrapper.text()).not.toContain('Old account');
-});
-
-it('lets the Super Admin choose permitted users by name and submits their IDs', async () => {
-  route.params.section = 'settings';
-  const data = {
-    account_id: 2,
-    company: 'Synthetic test',
-    can_configure: true,
-    integrations: [
-      {
-        inbox_id: 11,
-        name: 'Native SMS',
-        sender: '5511000000000',
-        interval: 30,
-        enabled: true,
-        user_ids: [],
-      },
-    ],
-    users: [{ id: 7, name: 'Synthetic Agent' }],
-  };
-  API.metadata.mockResolvedValue({ data });
-  API.save.mockResolvedValue({ data });
-  wrapper = mountReport();
-  await flushPromises();
-  await wrapper.find('select').setValue('11');
-  await wrapper.find('input[type="checkbox"]').setValue(true);
-  await wrapper.find('form').trigger('submit');
-  await flushPromises();
-  expect(API.save).toHaveBeenCalledWith(
-    expect.objectContaining({
-      inbox_id: 11,
-      integration: expect.objectContaining({ user_ids: [7] }),
-    })
-  );
 });

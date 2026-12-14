@@ -1,9 +1,0 @@
-# Complementa o Compose existente; não executar isoladamente.
-# Não aplica deploy. A referência precisa ser de uma futura release autorizada.
-services:
-  chatwoot-init-wlex19:
-    image: ${SMS_FLUX_REPORTS_IMAGE:?Defina o digest da release autorizada}
-  rails-wlex19:
-    image: ${SMS_FLUX_REPORTS_IMAGE:?Defina o digest da release autorizada}
-  sidekiq-wlex19:
-    image: ${SMS_FLUX_REPORTS_IMAGE:?Defina o digest da release autorizada}

@@ -26,8 +26,5 @@ app/jobs/sms/fetch_flux_status_job.rb
 app/services/sms/scheduled_routing_service.rb
 app/services/sms/reporting/query.rb
 app/controllers/api/v1/accounts/sms_flux_reports_controller.rb
-app/controllers/super_admin/api/sms_flux_reports_controller.rb
-app/controllers/super_admin/sms_flux_reports_controller.rb
-app/controllers/concerns/sms_flux_report_admin_session.rb
 spec/requests/api/v1/accounts/sms_flux_reports_spec.rb
 spec/services/sms/scheduled_routing_service_spec.rb

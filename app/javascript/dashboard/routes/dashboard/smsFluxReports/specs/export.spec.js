@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { exportExcel, exportCsv, safeCsv, reportValues } from '../export';
+import { exportExcel, reportValues } from '../export';
 
 describe('SMS Flux downloads', () => {
   const row = {
@@ -30,13 +30,6 @@ describe('SMS Flux downloads', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
-
-  it.each(['=CMD()', '+1', '-1', '@SUM(1)', '\t=1', '\u0001=1'])(
-    'escapes formula-capable CSV values: %s',
-    value => {
-      expect(safeCsv(value)).toBe(`"'${value}"`);
-    }
-  );
 
   it('keeps dates in Brasilia and never labels pending as delivered', () => {
     expect(reportValues(row)[0]).toBe('2026-12-01T23:59:59-03:00');
@@ -72,9 +65,17 @@ describe('SMS Flux downloads', () => {
     expect(sent.views[0].ySplit).toBe(1);
   });
 
-  it('writes a downloadable CSV without changing original message content', () => {
-    exportCsv([row], 'report');
-    expect(blob.type).toBe('text/csv;charset=utf-8');
-    expect(row.content).toBe('=SUM(1,1)\nOlá _x000D_');
+  it('does not download after navigation aborts workbook generation', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await exportExcel([row], 'report', controller.signal);
+    expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
+  });
+
+  it('rejects Excel cell overflow without truncating or downloading a partial workbook', async () => {
+    await expect(
+      exportExcel([{ ...row, content: 'x'.repeat(32768) }], 'report')
+    ).rejects.toThrow('limite');
+    expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
   });
 });

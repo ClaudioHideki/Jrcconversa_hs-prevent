@@ -3,7 +3,6 @@ app/javascript/dashboard/api/smsFluxReports.js
 app/javascript/dashboard/routes/dashboard/smsFluxReports/routes.js
 app/javascript/dashboard/routes/dashboard/smsFluxReports/export.js
 app/javascript/dashboard/routes/dashboard/smsFluxReports/Index.vue
-app/javascript/dashboard/routes/dashboard/smsFluxReports/ReportChart.vue
 app/javascript/dashboard/routes/dashboard/smsFluxReports/specs/export.spec.js
 app/javascript/dashboard/routes/dashboard/smsFluxReports/specs/Index.spec.js
 app/javascript/dashboard/api/inbox/message.js
