@@ -1,4 +1,5 @@
 import settings from './settings/settings.routes';
+import { routes as smsFluxRoutes } from './smsFluxReports/routes';
 import conversation from './conversation/conversation.routes';
 import { routes as searchRoutes } from '../../modules/search/search.routes';
 import { routes as callRoutes } from './calls/routes';
@@ -28,6 +29,7 @@ export default {
         ...inboxRoutes,
         ...conversation.routes,
         ...settings.routes,
+        ...smsFluxRoutes,
         ...callRoutes,
         ...contactRoutes,
         ...companyRoutes,

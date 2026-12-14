@@ -23,6 +23,7 @@ import ComposeConversation from 'dashboard/components-next/NewConversation/Compo
 import SipCredentialsAPI from 'dashboard/api/sipCredentials';
 import VideoConferenceSettingsAPI from 'dashboard/api/videoConferenceSettings';
 import Auth from 'dashboard/api/auth';
+import SmsFluxReportsAPI from 'dashboard/api/smsFluxReports';
 import { useImpersonation } from 'dashboard/composables/useImpersonation';
 import { hasVideoConferenceUrls } from 'dashboard/helper/videoConference';
 import {
@@ -70,6 +71,28 @@ const { width: windowWidth } = useWindowSize();
 const isMobile = computed(() => windowWidth.value < 768);
 
 const accountId = useMapGetter('getCurrentAccountId');
+const smsFluxAllowed = ref(false);
+watch(
+  accountId,
+  async (value, previous, onCleanup) => {
+    smsFluxAllowed.value = false;
+    if (!value) return;
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
+    try {
+      const { data } = await SmsFluxReportsAPI.metadata(controller.signal);
+      if (
+        !controller.signal.aborted &&
+        Number(data.account_id) === Number(value)
+      ) {
+        smsFluxAllowed.value = data.integrations.length > 0;
+      }
+    } catch {
+      smsFluxAllowed.value = false;
+    }
+  },
+  { immediate: true }
+);
 const currentUserId = useMapGetter('getCurrentUserID');
 const currentUser = useMapGetter('getCurrentUser');
 const canManageReports = computed(() => {
@@ -1020,6 +1043,43 @@ const menuItems = computed(() => {
       icon: 'i-lucide-bot',
     }),
     flattenModule(find('Contacts'), { label: 'Contatos' }),
+    smsFluxAllowed.value
+      ? {
+          name: 'SMS Flux',
+          label: t('SMS_FLUX.TITLE'),
+          icon: 'i-lucide-message-square-text',
+          children: [
+            {
+              name: 'SMS Flux Overview',
+              label: t('SMS_FLUX.TABS.overview'),
+              to: accountScopedRoute('sms_flux_reports', {
+                section: 'overview',
+              }),
+            },
+            {
+              name: 'SMS Flux History',
+              label: t('SMS_FLUX.TABS.history'),
+              to: accountScopedRoute('sms_flux_reports', {
+                section: 'history',
+              }),
+            },
+            {
+              name: 'SMS Flux Reports',
+              label: t('SMS_FLUX.TABS.reports'),
+              to: accountScopedRoute('sms_flux_reports', {
+                section: 'reports',
+              }),
+            },
+            {
+              name: 'SMS Flux Settings',
+              label: t('SMS_FLUX.TABS.settings'),
+              to: accountScopedRoute('sms_flux_reports', {
+                section: 'settings',
+              }),
+            },
+          ],
+        }
+      : null,
     flattenModule(reportsModule, {
       label: isAgent.value ? 'Meu Desempenho' : t('SIDEBAR.REPORTS'),
       to: accountScopedRoute(

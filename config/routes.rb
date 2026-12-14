@@ -68,6 +68,10 @@ Rails.application.routes.draw do
             get :me, on: :collection
           end
           resource :call_history, only: :show, controller: :call_history
+          resource :sms_flux_reports, only: [:show, :update], controller: :sms_flux_reports do
+            get :messages
+            get :export
+          end
           resources :call_quality_analyses, only: [:index, :create]
           namespace :captain do
             resource :preferences, only: [:show, :update]
