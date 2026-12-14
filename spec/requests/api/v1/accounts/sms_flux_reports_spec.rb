@@ -72,6 +72,7 @@ RSpec.describe 'SMS Flux reports', type: :request do
     expect(body.dig('summary', 'sent')).to eq(1)
     expect(body.dig('summary', 'received')).to eq(1)
     expect(body.dig('summary', 'pending')).to eq(1)
+    expect(body.dig('summary', 'statuses').find { |row| row['direction'] == 'outgoing' }['status']).to eq('pending')
     expect(body.fetch('rows').find { |row| row['direction'] == 'outgoing' }['status']).to eq('pending')
   end
 

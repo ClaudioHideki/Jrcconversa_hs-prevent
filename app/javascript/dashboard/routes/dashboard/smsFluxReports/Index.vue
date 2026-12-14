@@ -34,6 +34,7 @@ const draft = reactive({
   sort: 'date',
   order: 'desc',
 });
+const presetName = ref('today');
 const applied = ref({ ...draft });
 const metadata = ref(null);
 const result = ref(null);
@@ -69,7 +70,9 @@ const interval = computed(() => {
 });
 const checkedAt = computed(() =>
   result.value?.checked_at
-    ? new Date(result.value.checked_at).toLocaleString('pt-BR')
+    ? new Date(result.value.checked_at).toLocaleString('pt-BR', {
+        timeZone: 'America/Sao_Paulo',
+      })
     : '—'
 );
 const totalPages = computed(() =>
@@ -140,6 +143,7 @@ const changePage = delta => {
   load();
 };
 const preset = name => {
+  if (name === 'custom') return;
   const end = new Date(`${today()}T12:00:00Z`);
   const start = new Date(end);
   if (name === 'yesterday') {
@@ -268,7 +272,7 @@ const download = async format => {
       params.snapshot_id = batch.snapshot_id;
       params.after_id = batch.next_id;
     }
-    rows.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+    rows.sort((a, b) => new Date(a.date) - new Date(b.date) || a.id - b.id);
     const name = `SMS_Flux_${params.start_date}_${params.end_date}`;
     if (format === 'xlsx') await exportExcel(rows, name);
     if (format === 'csv') exportCsv(rows, name);
@@ -379,6 +383,15 @@ onBeforeUnmount(() => {
     >
       {{ error }}
     </p>
+    <p class="mb-4 text-sm text-n-slate-11">
+      {{ $t('SMS_FLUX.SCOPE_NOTICE') }}
+    </p>
+    <p
+      v-if="integrations.some(item => item.enabled && !item.sender)"
+      class="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
+    >
+      {{ $t('SMS_FLUX.MISSING_SENDER') }}
+    </p>
     <template v-if="section === 'settings'">
       <p class="mb-4 text-sm">
         {{ $t('SMS_FLUX.NATIVE') }}
@@ -479,9 +492,10 @@ onBeforeUnmount(() => {
           <label class="text-sm">
             {{ $t('SMS_FLUX.PERIOD') }}
             <select
+              v-model="presetName"
               :class="classInput"
               class="mt-1 w-full"
-              @change="preset($event.target.value)"
+              @change="preset(presetName)"
             >
               <option
                 v-for="item in [
@@ -491,6 +505,7 @@ onBeforeUnmount(() => {
                   '30',
                   'month',
                   'previous_month',
+                  'custom',
                 ]"
                 :key="item"
                 :value="item"
@@ -507,6 +522,7 @@ onBeforeUnmount(() => {
               required
               :class="classInput"
               class="mt-1 w-full"
+              @input="presetName = 'custom'"
             />
           </label>
           <label class="text-sm">
@@ -518,6 +534,7 @@ onBeforeUnmount(() => {
               :min="draft.start_date"
               :class="classInput"
               class="mt-1 w-full"
+              @input="presetName = 'custom'"
             />
           </label>
           <label class="text-sm">
@@ -611,6 +628,7 @@ onBeforeUnmount(() => {
           <div class="flex items-end gap-2">
             <select
               v-model="draft.order"
+              class="min-w-0 flex-1"
               :class="classInput"
               :aria-label="$t('SMS_FLUX.ORDER')"
             >
@@ -624,6 +642,7 @@ onBeforeUnmount(() => {
             <Button
               type="submit"
               :label="$t('SMS_FLUX.APPLY')"
+              class="mb-4 shrink-0"
               :disabled="loading"
             />
           </div>

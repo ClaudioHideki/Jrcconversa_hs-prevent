@@ -32,7 +32,10 @@ class Sms::Reporting::Query
       unique_contacts: scope.distinct.count('contacts.phone_number'),
       average_characters: scope.average(Arel.sql('char_length(messages.content)')).to_f.round(1),
       daily: series('YYYY-MM-DD'), hourly: series('HH24'), failures: series('YYYY-MM-DD', scope.where(message_type: 1, status: 3)),
-      statuses: scope.group(:message_type, :status).count.map { |(direction, status), count| { direction: direction, status: status, count: count } }
+      statuses: scope.group(:message_type, :status).count.map do |(direction, status), count|
+        label = direction == 'incoming' ? 'received' : STATUSES.key(Message.statuses.fetch(status))
+        { direction: direction, status: label, count: count }
+      end
     }
   end
 
@@ -43,7 +46,7 @@ class Sms::Reporting::Query
     order = @params['order'] == 'asc' ? :asc : :desc
     column = { 'date' => 'messages.created_at', 'status' => 'messages.status', 'direction' => 'messages.message_type',
                'characters' => 'char_length(messages.content)' }.fetch(@params['sort'], 'messages.created_at')
-    records = scope.order(Arel.sql("#{column} #{order}"), id: order).offset((number - 1) * 50).limit(50)
+    records = scope.includes(conversation: :contact).order(Arel.sql("#{column} #{order}"), id: order).offset((number - 1) * 50).limit(50)
     { rows: serialize(records), page: number, per_page: 50, total: scope.count }
   end
 
@@ -53,7 +56,7 @@ class Sms::Reporting::Query
     after = Integer(@params.fetch('after_id', 0))
     raise ArgumentError, 'Invalid export cursor' if snapshot.negative? || after.negative?
 
-    records = scope.where('messages.id > ? AND messages.id <= ?', after, snapshot).order(id: :asc).limit(500).to_a
+    records = scope.includes(conversation: :contact).where('messages.id > ? AND messages.id <= ?', after, snapshot).order(id: :asc).limit(500).to_a
     { rows: serialize(records), snapshot_id: snapshot, next_id: records.last&.id, complete: records.length < 500 }
   end
 
@@ -101,7 +104,7 @@ class Sms::Reporting::Query
   end
 
   def serialize(records)
-    records.includes(conversation: :contact).map do |message|
+    records.map do |message|
       phone = message.conversation.contact&.phone_number.to_s.gsub(/\D/, '')
       sender = @configurations.dig(message.inbox_id.to_s, 'sender').to_s
       incoming = message.incoming?

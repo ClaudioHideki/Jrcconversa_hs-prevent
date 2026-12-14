@@ -53,7 +53,8 @@
       "7": "Last 7 days",
       "30": "Last 30 days",
       "month": "Current month",
-      "previous_month": "Previous month"
+      "previous_month": "Previous month",
+      "custom": "Custom period"
     },
     "SORTS": {
       "date": "Date",
@@ -81,6 +82,8 @@
     },
     "TOTAL": "Total messages",
     "INBOX_OPTION": "{name} (Inbox {id})",
-    "PAGINATION": "{page} / {pages} · {total} records"
+    "PAGINATION": "{page} / {pages} · {total} records",
+    "SCOPE_NOTICE": "JRC records, including technical routing copies and incoming/outgoing notes, as requested in the manual. Not billing evidence or independent operator delivery confirmation.",
+    "MISSING_SENDER": "An inbox has no confirmed sender number. A Super Admin must configure it; the report leaves this value blank until then."
   }
 }

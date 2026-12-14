@@ -1,4 +1,5 @@
 import advancedFilters from './advancedFilters.json';
+import smsFlux from './smsFlux.json';
 import agentBots from './agentBots.json';
 import agentMgmt from './agentMgmt.json';
 import attributesMgmt from './attributesMgmt.json';
@@ -45,6 +46,7 @@ import whatsappTemplates from './whatsappTemplates.json';
 import yearInReview from './yearInReview.json';
 
 export default {
+  ...smsFlux,
   ...advancedFilters,
   ...agentBots,
   ...agentMgmt,

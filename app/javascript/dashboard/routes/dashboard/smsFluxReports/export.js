@@ -242,7 +242,12 @@ export async function exportPdf(rows, name, { company, period }) {
         {
           table: {
             headerRows: 1,
-            widths: [85, 80, 80, '*', 110],
+            widths: [125, 80, 80, '*', 110],
+            dontBreakRows: rows.every(
+              row =>
+                row.content.length <= 2000 &&
+                (row.content.match(/\n/g) || []).length < 30
+            ),
             body: [
               HEADERS.map(text => ({ text, bold: true })),
               ...rows.map(reportValues),
